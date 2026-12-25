@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, calibrationResult, Progress, suggestTempo, locate, locateTime } =
-  new Function(src + '; return { Session, UNITS, summarize, calibrationResult, Progress, suggestTempo, locate, locateTime };')();
+const { Session, UNITS, summarize, calibrationResult, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, calibrationResult, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -158,30 +158,45 @@ test('Tempovorschlag an den Schwellen und Grenzen', () => {
   assert.equal(suggestTempo(st(1, { expected: 8 }), 80).bpm, 80);
 });
 
-test('Taktansicht: Zeile, Position und Takt je Ziel', () => {
-  for (const { n } of UNITS) {
-    const s = make({ n });
-    assert.deepEqual(locate(s, 0), { bar: 0, row: 0, x: 0 });
-    assert.deepEqual(locate(s, 4 * n - 1), { bar: 0, row: 3, x: n - 1 });
-    assert.deepEqual(locate(s, 4 * n), { bar: 1, row: 0, x: 0 });
-    assert.deepEqual(locate(s, 5 * n), { bar: 1, row: 1, x: 0 });
-  }
+test('Faktor steigt ab 8, 16 und 32 Treffern', () => {
+  assert.deepEqual([0, 7, 8, 15, 16, 31, 32, 99].map(factorFor), [1, 1, 2, 2, 3, 3, 4, 4]);
 });
 
-test('Taktansicht: verfrühte Noten bleiben bei ihrem Ziel, auch an Zeilen- und Taktgrenzen', () => {
-  const s = make(); // Schritt 125 ms
-  const one = locate(s, 16, -25);
-  assert.equal(one.bar, 1); assert.equal(one.row, 0); near(one.x, -0.2);
-  const beat2 = locate(s, 4, -25);
-  assert.equal(beat2.row, 1); near(beat2.x, -0.2);
-  near(locate(s, 3, 50).x, 3.4);
+test('Punkte: Perfekt, Gut, Faktor und Meldung beim Stufenwechsel', () => {
+  const s = make(), p = new Progress(s, 20), at = (k, d) => p.hit(s.add(s.time(k) + d / 1000));
+  assert.deepEqual(at(0, 9), { label: 'Perfekt', points: 100, factor: 1, up: false });
+  assert.deepEqual(at(1, -15), { label: 'Gut', points: 50, factor: 1, up: false });
+  for (let k = 2; k < 7; k++) at(k, 0);
+  assert.deepEqual(at(7, 0), { label: 'Perfekt', points: 200, factor: 2, up: true });
+  assert.equal(at(8, 0).up, false);
+  const score = p.score;
+  assert.deepEqual(at(9, -30), { label: 'Früh', points: 0, factor: 1, up: false });
+  assert.equal(at(9, 50).label, 'Zusätzlich');
+  assert.equal(at(10, 30).label, 'Spät');
+  assert.equal(p.score, score);
+  assert.equal(at(11, 0).points, 100);
 });
 
-test('Taktansicht: laufende Position trifft dieselbe Stelle wie ein Anschlag zur selben Zeit', () => {
-  const s = make({ n: 5 });
-  for (const [k, dev] of [[0, 0], [5, -30], [19, 40], [20, -40], [33, 12]]) {
-    const a = locateTime(s, s.time(k) + dev / 1000), b = locate(s, k, dev);
-    assert.equal(a.k, k); assert.equal(a.bar, b.bar); assert.equal(a.row, b.row); near(a.x, b.x);
-  }
-  assert.ok(locateTime(s, s.start - s.step).k < 0);
+test('Feste Runde: nach dem Ende zählt nichts mehr, Ränder zählen mit', () => {
+  const s = make({ bars: 8 });
+  assert.equal(s.limit, 128);
+  for (let k = 16; k < 140; k++) s.add(s.time(k));
+  assert.equal(s.stats(20).rate, 1); // abgebrochen: nur der gespielte Teil
+  s.complete();
+  const st = s.stats(20);
+  assert.equal(st.expected, 128); assert.equal(st.missed, 16); near(st.rate, 112 / 128);
+  const empty = make({ bars: 8 }); empty.complete(); assert.equal(empty.stats(20), null);
+});
+
+test('Sterne an den Schwellen', () => {
+  assert.deepEqual([0.69, 0.7, 0.84, 0.85, 0.94, 0.95, 1].map(starsFor), [0, 1, 1, 2, 2, 3, 3]);
+});
+
+test('Rekord je Einheit, Tempo, Toleranz und Rundenlänge', () => {
+  const rec = {}, a = recordKey(4, 80, 20, 8), b = recordKey(4, 85, 20, 8);
+  assert.deepEqual(updateRecord(rec, a, 500), { previous: 0, isNew: true });
+  assert.deepEqual(updateRecord(rec, a, 500), { previous: 500, isNew: false });
+  assert.deepEqual(updateRecord(rec, a, 600), { previous: 500, isNew: true });
+  assert.equal(updateRecord(rec, b, 0).isNew, false);
+  assert.deepEqual(rec, { [a]: 600 });
 });

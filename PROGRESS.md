@@ -15,23 +15,28 @@ Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei
 - Metronom mit Einzähler und zuschaltbarer Unterteilung
 - MIDI-Eingang wählbar, Kalibrierung mit 16 Vierteln, Versatz je Eingang gespeichert
 - Drei Ansichten: Einrichten, Spielen, Auswertung
-- Zwei Spielansichten: „Serie“ (Treffer in Folge, Skala, Taktfelder) und „Takt“ (vier Zeilen mit Zielzeiten und Anschlägen)
-- Auswertung mit Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
+- Zwei Spielansichten: „Serie“ (Treffer in Folge, Skala, Taktfelder) und „Laufzeile“ (Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
+- Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen
+- Runden mit 8 oder 16 Takten oder endlos
+- Auswertung mit Sternen, Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
 
 ## Entscheidungen
 
 - Abweichungen in ms, negativ heißt zu früh.
 - Jeder Anschlag gehört zum nächsten Rasterpunkt. Fast gleichzeitige Töne zählen als ein Anschlag.
-- Gewertet wird vom ersten bis zum letzten Anschlag, Pausen am Rand zählen nicht.
+- Gewertet wird vom ersten bis zum letzten Anschlag, Pausen am Rand zählen nicht. Ausnahme: Eine zu Ende gespielte Runde wird ganz gewertet.
 - Die Toleranz ist auf ein Viertel des Notenabstands begrenzt.
 - Tempovorschlag: ab 90 % Treffern 5 BPM schneller, unter 70 % 5 BPM langsamer, erst ab 16 Noten.
-- Keine Punkte, Level oder Belohnungstöne.
+- Punkte hängen nur an der Präzision: Perfekt (innere Hälfte der Toleranz) 100, Gut 50, mal Faktor (×2 ab 8, ×3 ab 16, ×4 ab 32 Treffern in Folge).
+- Rekord je Einheit, Tempo, Toleranz und Rundenlänge, nur für vollständige Runden.
+- Sterne ab 70, 85 und 95 % Treffern.
+- Belohnungstöne nur bei höherem Faktor und Rekord, weich und auf den nächsten Schlag gelegt, damit sie das Metronom nicht stören.
 - Während des Spielens sind keine Einstellungen und keine Millisekunden zu sehen.
 
 ## Offen
 
-- [ ] Taktansicht mit echtem Keyboard testen (bisher nur simuliertes MIDI)
-- [ ] Beurteilen, ob die Hinweise beim Spielen motivieren oder ablenken
+- [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
+- [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten
 
