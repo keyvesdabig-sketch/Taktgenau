@@ -21,6 +21,9 @@ Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei
 - Runden mit 8 oder 16 Takten oder endlos
 - Tempo-Leiter: läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
+- Aufgabe auf der Startseite: Zusammenfassung mit Dauer, Notenbild des ersten Takts (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; bei beliebigen Tasten der Rhythmus auf einer Linie
+- Einheiten als Noten statt als Zahlen
+- Laufzeile im Klaviermodus als laufende Notenzeile mit Schlüssel, Vorzeichen, Balken und Fingersatz; rechts eine senkrechte Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen (unter 700 px Breite ausgeblendet)
 - Auswertung mit Sternen, Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
 
 ## Entscheidungen
@@ -38,12 +41,15 @@ Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei
 - Kalibrierung: 4 Anschläge zum Einschwingen, dann Mittelwert ohne Ausreißer, bis der Standardfehler höchstens 2,5 ms beträgt (mindestens 10 Werte, Schluss nach 40 Anschlägen). Gegentest mit 8 Schlägen, bestätigt bis 10 ms Abweichung. Gerätelatenz und persönliche Neigung, vor oder nach dem Klick zu spielen, lassen sich per MIDI nicht trennen.
 - Tempo-Leiter: Stufen zu 4 Takten. Die ersten 3 zählen, im 4. wird das nächste Tempo angekündigt. Ab 90 % geht es weiter, sonst bleibt das Tempo. Zusätzliche Anschläge zählen dagegen.
 - Klaviermodus: Die Oktavlage ist frei. Ein falscher Ton ist kein Treffer, seine Zeit zählt aber für die Rhythmuswerte, nicht für das Fingerprofil. Nur in der Laufzeile. Hanon geht hier über eine Oktave, im Original über zwei.
+- Alle Noten sind selbst gezeichnetes SVG, ohne Bibliothek und Notenschrift. Triolen stehen als Achtel, Quintolen bis Septolen als Sechzehntel.
+- Rückmeldung in der Notenzeile über die Notenköpfe: Treffer in der Stufenfarbe; daneben gegangene Anschläge orange an der wirklich gespielten Stelle und Tonhöhe, die Vorgabe wird blass; ausgelassen blass; zusätzlich orange und hohl.
+- Anschläge aus anderen Oktaven erscheinen auf der gezeigten Klaviatur in der Oktave der Übung.
 - Das Fingerprofil setzt voraus, dass der angezeigte Fingersatz gespielt wird. MIDI überträgt keine Finger.
 
 ## Offen
 
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
-- [ ] Neue Kalibrierung, Tempo-Leiter und Klaviermodus mit echtem Keyboard testen
+- [ ] Neue Kalibrierung, Tempo-Leiter, Klaviermodus und Klaviatur mit echtem Keyboard testen
 - [ ] Klaviermodus für beide Hände zusammen
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 

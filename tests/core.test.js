@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -311,4 +311,55 @@ test('Rekord je Einheit, Tempo, Toleranz und Rundenlänge', () => {
   assert.deepEqual(updateRecord(rec, a, 600), { previous: 500, isNew: true });
   assert.equal(updateRecord(rec, b, 0).isNew, false);
   assert.deepEqual(rec, { [a]: 600 });
+});
+
+test('Notation: Balken und Gruppenzahl', () => {
+  assert.deepEqual(UNITS.map(u => notation(u.n).beams), [0, 1, 1, 2, 2, 2, 2, 3]);
+  assert.deepEqual(UNITS.map(u => notation(u.n).tuplet), [0, 0, 3, 0, 5, 6, 7, 0]);
+});
+
+test('Notenhöhe und Vorzeichen in beiden Schlüsseln', () => {
+  const pos = (key, hand) => buildExercise('five', key, hand).notes.slice(0, 5).map(q => staffPos(q, hand));
+  assert.deepEqual(pos('C', 'right'), [-2, -1, 0, 1, 2]);  // c1 auf der ersten Hilfslinie
+  assert.deepEqual(pos('E', 'right'), [0, 1, 2, 3, 4]);    // e1 auf der untersten Linie
+  assert.deepEqual(pos('G', 'right'), [-5, -4, -3, -2, -1]);
+  assert.deepEqual(pos('G', 'left'), [0, 1, 2, 3, 4]);     // G auf der untersten Linie
+  assert.deepEqual(pos('C', 'left'), [3, 4, 5, 6, 7]);
+  assert.deepEqual(keySignature('C', 'right'), []);
+  assert.deepEqual(keySignature('D', 'right').map(s => s.pos), [8, 5]);
+  assert.deepEqual(keySignature('E', 'left').map(s => s.pos), [6, 3, 7, 4]);
+  assert.deepEqual(keySignature('F', 'left'), [{ sign: 'b', pos: 2 }]);
+});
+
+test('Klaviatur zeigt alle Töne und holt andere Oktaven herein', () => {
+  for (const type of Object.keys(EXERCISES)) for (const key of 'CGDAEF') for (const hand of ['right', 'left']) {
+    const { notes } = buildExercise(type, key, hand), r = keyboardRange(notes);
+    assert.ok(!isBlack(r.lo) && !isBlack(r.hi) && r.hi - r.lo >= 24);
+    for (const q of notes) for (let m = 21; m <= 108; m++) {
+      const f = foldKey(m, q.midi, r);
+      assert.ok(f >= r.lo && f <= r.hi && (f - m) % 12 === 0);
+      if ((m - q.midi) % 12 === 0) assert.equal(f, q.midi);
+    }
+  }
+});
+
+test('Zusammenfassung der Aufgabe', () => {
+  const base = { n: 4, bpm: 80, bars: 8, ladder: false, inc: 5, exercise: null };
+  assert.equal(describeTask({ ...base, exercise: buildExercise('scale', 'G', 'right') }),
+    'Tonleiter G-Dur, rechte Hand, Sechzehntel, 80 BPM, 8 Takte, rund 24 Sekunden');
+  assert.equal(describeTask({ ...base, bars: 0, ladder: true }), 'Sechzehntel, ab 80 BPM, +5 je geschaffter Stufe, bis Stopp');
+  assert.equal(describeTask({ ...base, bars: 0 }), 'Sechzehntel, 80 BPM, bis Stopp');
+  assert.match(describeTask({ ...base, bars: 16, bpm: 40 }), /rund 1,5 Minuten$/);
+});
+
+test('Gespielte Töne in der Tonart schreiben', () => {
+  assert.deepEqual(spell(66, 'G'), { staff: 38, sign: '' });   // Fis gehört zu G-Dur
+  assert.deepEqual(spell(65, 'G'), { staff: 38, sign: 'n' });  // F mit Auflösungszeichen
+  assert.deepEqual(spell(61, 'C'), { staff: 35, sign: '#' });
+  assert.deepEqual(spell(70, 'F'), { staff: 41, sign: '' });   // B auf der Höhe von H
+  assert.deepEqual(spell(71, 'F'), { staff: 41, sign: 'n' });
+  for (const key of 'CGDAEF') {
+    for (const q of buildExercise('scale', key, 'right').notes) assert.deepEqual(spell(q.midi, key), { staff: q.staff, sign: '' });
+    for (let m = 36; m < 96; m++) assert.ok(Number.isInteger(spell(m, key).staff) && spell(m, key).staff >= 21);
+  }
 });

@@ -57,12 +57,18 @@ canvas { display: block; width: 100%; }
   display: block; text-align: center; padding: 12px 2px; border-radius: 4px;
   border: 1px solid var(--line2); background: var(--surface); font-size: 14px; white-space: nowrap;
 }
-#units b { display: block; font-size: 28px; line-height: 1.1; font-weight: 600; }
+#units svg { display: block; width: 78px; max-width: 100%; margin: 0 auto 4px; }
 #units input:checked + span { background: var(--ink); color: var(--page); border-color: var(--ink); }
 #units input:focus-visible + span { outline: 2px solid var(--in); outline-offset: 2px; }
 .tempo { display: flex; align-items: center; gap: 14px; margin: 24px 0; }
 #bpm { width: 128px; font-size: 48px; font-weight: 600; padding: 0 6px; text-align: right; }
 #bpmRange { flex: 1; }
+#task { margin-bottom: 16px; }
+#taskText { font-size: 18px; }
+#staff { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; margin-top: 6px; }
+#staff svg { display: block; margin: 0 auto; }
+#staff .finger { font-weight: 600; }
+#taskKeys { height: 84px; margin-top: 8px; }
 #start { width: 100%; font-size: 24px; min-height: 68px; }
 #message { min-height: 24px; margin: 14px 0; }
 .prefs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; font-size: 15px; }
@@ -118,7 +124,7 @@ canvas { display: block; width: 100%; }
 #ladderTrack { flex: 1; height: 12px; border-radius: 6px; background: var(--surface); overflow: hidden; }
 #ladderTrack i { display: block; height: 100%; width: 0; background: var(--in); }
 #ladderText { min-width: 13em; text-align: right; }
-#play.pitched #laneBox { min-height: 400px; }
+#play.pitched #laneBox { min-height: 270px; }
 
 /* Ergebnis der Kalibrierung */
 #cal { max-width: 640px; margin: 8vh auto 0; }
@@ -195,6 +201,11 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <span id="bpmLabel">BPM</span>
       <input id="bpmRange" type="range" min="30" max="240" step="1" aria-label="Tempo">
       <button id="tap" type="button">Tap</button>
+    </div>
+    <div class="panel" id="task">
+      <p id="taskText"></p>
+      <div id="staff"></div>
+      <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
     </div>
     <button id="start" class="primary" type="button">Start</button>
     <p id="message" role="status"></p>
@@ -394,7 +405,7 @@ class Session {
     const dev = (t - this.time(k)) * 1000;
     const old = this.hits.get(k);
     if (old === undefined || Math.abs(dev) < Math.abs(old)) {
-      if (old !== undefined) this.extras.push({ k, dev: old });
+      if (old !== undefined) this.extras.push({ k, dev: old, note: this.wrong.get(k) });
       this.hits.set(k, dev);
       this.first ??= k;
       this.last = k;
@@ -406,7 +417,7 @@ class Session {
       }
       return r;
     }
-    this.extras.push({ k, dev });
+    this.extras.push({ k, dev, note });
     return { k, dev, extra: true };
   }
 
@@ -474,9 +485,10 @@ function buildExercise(type, key, hand) {
     const midi = root + (hand === 'left' ? -12 : 0) + 12 * Math.floor(d / 7) + MAJOR[d % 7];
     const l = (letter + d) % 7, diff = (midi - MAJOR[l] + 120) % 12;
     const name = diff === 0 ? LETTERS[l] : diff === 1 ? LETTERS[l] + 'is' : 'B'; // einziges b: F-Dur
-    return { midi, degree: d, finger: fingers[i], name };
+    return { midi, degree: d, finger: fingers[i], name, staff: 7 * Math.floor(midi / 12) + l };
   });
-  return { id: [type, key, hand].join('-'), title: `${ex.name} ${key}-Dur ${hand === 'left' ? 'links' : 'rechts'}`, notes };
+  const task = `${ex.name} ${key}-Dur, ${hand === 'left' ? 'linke' : 'rechte'} Hand`;
+  return { id: [type, key, hand].join('-'), type, key, hand, task, title: `${ex.name} ${key}-Dur ${hand === 'left' ? 'links' : 'rechts'}`, notes };
 }
 
 const fmtDev = d => {
@@ -500,6 +512,50 @@ function summarize(st) {
   });
   if (worst) parts.push(`Auffällig ist ${byFinger ? `Finger ${worst.i + 1} (${FINGERS[worst.i]})` : `Note ${worst.i + 1}`}: im Mittel ${fmtDev(worst.p.mean)}.`);
   return parts.join(' ');
+}
+
+// Notation: Balken und Gruppenzahl je Einheit.
+const notation = n => ({ beams: n === 1 ? 0 : n < 4 ? 1 : n < 8 ? 2 : 3, tuplet: [3, 5, 6, 7].includes(n) ? n : 0 });
+// Höhe im Notensystem: 0 ist die unterste Linie, 8 die oberste (E4 im Violin-, G2 im Bassschlüssel).
+const staffPos = (note, hand) => note.staff - (hand === 'left' ? 25 : 37);
+const SHARPS = { C: 0, G: 1, D: 2, A: 3, E: 4, F: -1 };
+function keySignature(key, hand) {
+  const c = SHARPS[key], down = hand === 'left' ? 2 : 0;
+  return c < 0 ? [{ sign: 'b', pos: 4 - down }] : [8, 5, 9, 6].slice(0, c).map(p => ({ sign: '#', pos: p - down }));
+}
+
+// Schreibt einen beliebigen Ton in der Tonart: leiterfremde weiße Tasten mit Auflösungszeichen, schwarze mit Kreuz.
+function spell(midi, key) {
+  const [letter, root] = KEYS[key], octave = 7 * Math.floor(midi / 12), pc = midi % 12;
+  const d = MAJOR.findIndex(m => (root + m) % 12 === pc);
+  if (d >= 0) return { staff: octave + (letter + d) % 7, sign: '' };
+  return isBlack(midi) ? { staff: octave + MAJOR.indexOf(pc - 1), sign: '#' } : { staff: octave + MAJOR.indexOf(pc), sign: 'n' };
+}
+
+const isBlack = midi => [1, 3, 6, 8, 10].includes(midi % 12);
+// Tonumfang der Übung mit etwas Rand, mindestens zwei Oktaven, außen weiße Tasten.
+function keyboardRange(notes) {
+  let lo = Math.min(...notes.map(q => q.midi)) - 3, hi = Math.max(...notes.map(q => q.midi)) + 3;
+  while (hi - lo < 24) { hi++; if (hi - lo < 24) lo--; }
+  if (isBlack(lo)) lo--;
+  if (isBlack(hi)) hi++;
+  return { lo, hi };
+}
+// Anschläge aus anderen Oktaven erscheinen dort, wo die Übung gerade liegt.
+function foldKey(midi, near, { lo, hi }) {
+  const m = midi + 12 * Math.round((near - midi) / 12);
+  return m < lo ? m + 12 : m > hi ? m - 12 : m;
+}
+
+function describeTask({ n, bpm, bars, ladder, inc, exercise }) {
+  const parts = [exercise?.task, UNITS.find(u => u.n === n).name];
+  if (ladder) parts.push(`ab ${bpm} BPM`, `+${inc} je geschaffter Stufe`, 'bis Stopp');
+  else if (!bars) parts.push(`${bpm} BPM`, 'bis Stopp');
+  else {
+    const s = bars * BEATS * 60 / bpm;
+    parts.push(`${bpm} BPM`, `${bars} Takte`, s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`);
+  }
+  return parts.filter(Boolean).join(', ');
 }
 
 const factorFor = streak => streak >= 32 ? 4 : streak >= 16 ? 3 : streak >= 8 ? 2 : 1;
@@ -772,6 +828,7 @@ function show(view) {
   document.body.dataset.view = view;
   for (const id of ['setup', 'play', 'cal', 'review']) $(id).hidden = id !== view;
   readColors();
+  if (view === 'setup') renderTask();
   scrollTo(0, 0);
 }
 
@@ -807,6 +864,9 @@ async function start(mode) {
     run.lane = !cal && (settings.view === 'takt' || !!exercise);
     $('play').classList.toggle('pitched', !!exercise);
     $('ladderBox').hidden = !run.ladder;
+    run.exercise = exercise;
+    run.range = exercise && keyboardRange(exercise.notes);
+    run.presses = new Map(); // gezeigte Taste -> { at, color }
     run.marks = new Map(); // Raster -> { at, factor } für Aufleuchten und Farbe
     run.levelAt = -Infinity;
     run.record = run.lane && bars ? settings.records[currentKey()] || 0 : 0;
@@ -952,6 +1012,7 @@ function onMidi(e) {
   lampTimer = setTimeout(() => $('lamp').classList.remove('on'), 120);
   if (!run) return;
   const r = run.session.add(toAudio(e.timeStamp || performance.now()), note);
+  if (run.range) showPress(note, r);
   if (!r) return;
   run.cal?.add(r);
   const result = run.progress?.hit(r);
@@ -960,10 +1021,23 @@ function onMidi(e) {
   if (run.recent.length > 12) run.recent.shift();
 }
 
+// Vor dem Einsatz und bei Akkordtönen bleibt die Taste neutral.
+function showPress(note, r) {
+  const s = run.session, k = r?.k ?? nextTarget(toAudio(performance.now()));
+  run.lastPress = foldKey(note, (s.target(k) ?? s.target(0)).midi, run.range);
+  run.presses.set(run.lastPress, { at: performance.now(), color: !r ? 'line2' : r.wrong ? 'out' : null });
+}
+const nextTarget = now => {
+  const s = run.session, k = Math.max(0, Math.round(s.indexAt(now)));
+  return s.hits.has(k) ? k + 1 : k;
+};
+
 function onResult(r, result) {
   const at = performance.now();
   run.result = { ...result, at };
   if (!r.extra) run.marks.set(r.k, { at, factor: result.factor, ok: result.points > 0, perfect: result.label === 'Perfekt' });
+  const press = run.presses.get(run.lastPress);
+  if (press) press.color ??= result.points ? 'l' + result.factor : 'line2';
   setLevel(result.factor);
   if (result.up) { run.levelAt = at; reward(result.factor); }
   if (run.record && !run.recordBeaten && run.progress.score > run.record) {
@@ -1055,37 +1129,18 @@ function drawMeter() {
   });
 }
 
-// Ziele fahren von rechts auf die Jetzt-Linie zu, Anschläge wandern im selben Zeitmaßstab weiter.
 const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
-function drawLane(now) {
-  const { g, w, h } = prep($('lane'));
-  const s = run.session, p = run.progress, tol = p.tol, t = performance.now();
-  const factor = factorFor(p.streak), level = colors['l' + factor];
-  // Drei Schläge sichtbar, aber nie so schnell oder langsam, dass es unlesbar wird.
-  // Ein Tempowechsel verschiebt den Maßstab weich.
-  run.viewBeat += (60 / s.seg(s.indexAt(now)).bpm - run.viewBeat) * 0.04;
-  const seconds = Math.min(4, Math.max(2, 3 * run.viewBeat)) * (w < 700 ? 0.7 : 1);
+// Ziele fahren von rechts auf die Jetzt-Linie zu, Anschläge wandern im selben Zeitmaßstab weiter.
+function drawRhythmLane(g, w, top, laneH, now, seconds) {
+  const s = run.session, tol = run.progress.tol, t = performance.now(), mid = top + laneH / 2;
   const speed = w / seconds, nowX = w / 3, X = time => nowX + (time - now) * speed;
-  const laneH = Math.min(s.pattern ? 440 : 240, h - 110), top = 80 + (h - 110 - laneH) / 2, mid = top + laneH / 2;
-  const px = s.seg(s.indexAt(now)).step * speed;
-  const tw = Math.max(2, tol / 1000 * speed), r = Math.max(4, Math.min(s.pattern ? 9 : 12, px * 0.18));
-  const degrees = s.pattern?.map(q => q.degree), low = degrees && Math.min(...degrees), high = degrees && Math.max(...degrees);
-  const rowY = k => s.pattern ? top + laneH - 40 - (s.target(k).degree - low) / (high - low) * (laneH - 80) : mid;
-
-  g.fillStyle = colors.surface; g.beginPath(); g.roundRect(0, top, w, laneH, 6); g.fill();
-  const glow = Math.max(0, 1 - (t - run.levelAt) / 700);
-  g.globalAlpha = (factor - 1) * 0.05 + glow * 0.35;
-  g.fillStyle = level; g.fill();
-  g.globalAlpha = 1;
-
+  const tw = Math.max(2, tol / 1000 * speed), r = Math.max(4, Math.min(12, s.seg(s.indexAt(now)).step * speed * 0.18));
   const k0 = Math.max(0, Math.floor(s.indexAt(now - nowX / speed)) - 1);
   const k1 = Math.min(s.limit - 1, Math.ceil(s.indexAt(now + (w - nowX) / speed)) + 1);
   g.textAlign = 'center'; g.font = '16px ' + FONT;
   for (let k = k0; k <= k1; k++) {
     const x = X(s.time(k)), beat = k % s.n === 0, bar = k % (BEATS * s.n) === 0;
-    const inset = laneH * (beat ? 0.1 : 0.22), cy = rowY(k), q = s.target(k);
-    const hh = q ? 30 : laneH - 2 * inset, y = q ? cy - 15 : top + inset;
-    if (q && beat) line(g, x, top, x, top + laneH, colors.line, bar ? 2 : 1);
+    const inset = laneH * (beat ? 0.1 : 0.22), y = top + inset, hh = laneH - 2 * inset;
     const dev = s.hits.get(k), mark = run.marks.get(k);
     const missed = dev === undefined && now > s.time(k + 0.5) + 0.05;
     g.globalAlpha = missed ? 0.3 : 1;
@@ -1096,21 +1151,10 @@ function drawLane(now) {
       g.globalAlpha = 1;
     }
     line(g, x, y, x, y + hh, beat ? colors.ink2 : colors.line2, beat ? 3 : 1.5);
-    if (q) {
-      g.fillStyle = dev === undefined ? colors.ink : colors.ink2;
-      g.font = '600 17px ' + FONT; g.fillText(q.finger, x, y - 11);
-      g.font = '14px ' + FONT; if (px >= 28) g.fillText(q.name, x, y + hh + 11);
-      g.font = '16px ' + FONT;
-    }
     g.globalAlpha = 1;
     if (bar) { g.fillStyle = colors.ink2; g.fillText('Takt ' + (k / BEATS / s.n + 1), x, top + laneH + 18); }
     if (dev === undefined) continue;
-    const hx = X(s.time(k) + dev / 1000);
-    if (s.wrong.has(k)) {
-      line(g, hx - r, cy - r, hx + r, cy + r, colors.out, 3); line(g, hx + r, cy - r, hx - r, cy + r, colors.out, 3);
-      continue;
-    }
-    g.beginPath(); g.arc(hx, cy, mark?.ok ? r : r - 1, 0, 7);
+    g.beginPath(); g.arc(X(s.time(k) + dev / 1000), mid, mark?.ok ? r : r - 1, 0, 7);
     if (mark?.ok) {
       g.fillStyle = colors['l' + mark.factor]; g.fill();
       if (mark.perfect) { g.strokeStyle = colors.ink; g.lineWidth = 2.5; g.stroke(); }
@@ -1118,17 +1162,117 @@ function drawLane(now) {
   }
   for (const e of s.extras) {
     if (e.k < k0 || e.k > k1) continue;
-    const x = X(s.time(e.k) + e.dev / 1000), q = r * 0.7, cy = rowY(e.k);
-    line(g, x - q, cy - q, x + q, cy + q, colors.ink2, 2);
-    line(g, x + q, cy - q, x - q, cy + q, colors.ink2, 2);
+    const x = X(s.time(e.k) + e.dev / 1000), q = r * 0.7;
+    line(g, x - q, mid - q, x + q, mid + q, colors.ink2, 2);
+    line(g, x + q, mid - q, x - q, mid + q, colors.ink2, 2);
   }
+  return nowX;
+}
+
+// Klaviermodus: laufende Notenzeile. Rechts steht die Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen.
+function drawStaffLane(g, w, top, laneH, now, seconds) {
+  const s = run.session, { key, hand, notes } = run.exercise, t = performance.now(), left = hand === 'left', n = s.n;
+  const keysW = w < 700 ? 0 : 92, W = w - keysW, speed = W / seconds, base = notes[0].staff - staffPos(notes[0], hand);
+  const ext = run.extent ??= staffExtent(notes, n, hand);
+  // Der Linienabstand richtet sich nach der Höhe und danach, wie dicht die Noten stehen.
+  const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat / n * speed / 1.35));
+  const line0 = top + laneH / 2 - (ext.top + ext.bottom) / 2 * S; // oberste Notenlinie
+  const Y = pos => line0 + (4 - pos / 2) * S;
+  const signs = keySignature(key, hand), clefW = (4.4 + signs.length * 1.1) * S;
+  const nowX = Math.max(W * 0.33, Math.min(clefW + 6 * S, W * 0.45)), X = time => nowX + (time - now) * speed;
+
+  for (const p of [0, 2, 4, 6, 8]) line(g, 0, Y(p), W, Y(p), colors.line2, 1);
+  drawGlyph(g, left ? BASS : TREBLE, 0.8 * S, line0, S, colors.ink);
+  signs.forEach(({ sign, pos }, i) => drawGlyph(g, SIGNS[sign], (4.6 + i * 1.1) * S, Y(pos), S, colors.ink));
+
+  g.save();
+  g.beginPath(); g.rect(clefW, top, W - clefW, laneH); g.clip();
+  const ledger = (x, pos) => {
+    for (let l = -2; l >= pos; l -= 2) line(g, x - S, Y(l), x + S, Y(l), colors.line2, 1);
+    for (let l = 10; l <= pos; l += 2) line(g, x - S, Y(l), x + S, Y(l), colors.line2, 1);
+  };
+  const noteHead = (x, pos, color, scale = 1, hollow = false) => {
+    g.beginPath(); g.ellipse(x, Y(pos), 0.62 * S * scale, 0.43 * S * scale, -0.35, 0, 7);
+    if (hollow) { g.strokeStyle = color; g.lineWidth = 2; g.stroke(); } else { g.fillStyle = color; g.fill(); }
+  };
+  const lastBeat = (s.limit - 1) / n;
+  const b0 = Math.max(0, Math.floor(s.indexAt(now - (nowX - clefW) / speed) / n) - 1), b1 = Math.min(lastBeat, s.indexAt(now + (W - nowX) / speed) / n + 1);
+  g.textAlign = 'center';
+  const played = [];
+  for (let b = b0; b <= b1; b++) {
+    const ks = Array.from({ length: n }, (_, i) => b * n + i), xs = ks.map(k => X(s.time(k)));
+    const pos = ks.map(k => staffPos(s.target(k), hand)), up = mean(pos) < 4, dir = up ? -1 : 1;
+    if (b % BEATS === 0) {
+      const x = xs[0] - Math.min(1.6 * S, s.seg(b * n).step * speed / 2);
+      line(g, x, Y(8), x, Y(0), colors.ink2, 1.5);
+    }
+    const { end, bracket } = groupEnds(pos.map(Y), n, S, up), { beams, tuplet } = notation(n);
+    const stem = xs.map(x => x - dir * 0.55 * S);
+    ks.forEach((k, i) => {
+      const dev = s.hits.get(k), mark = run.marks.get(k), wrong = s.wrong.get(k);
+      const missed = dev === undefined && now > s.time(k + 0.5) + 0.05, faded = missed || dev !== undefined && !mark?.ok;
+      ledger(xs[i], pos[i]);
+      g.globalAlpha = faded ? 0.3 : 1;
+      line(g, stem[i], Y(pos[i]), stem[i], end, colors.ink, Math.max(1, 0.13 * S));
+      const pop = mark?.ok ? Math.max(0, 1 - (t - mark.at) / 220) : 0;
+      noteHead(xs[i], pos[i], mark?.ok ? colors['l' + mark.factor] : colors.ink, 1 + 0.4 * pop);
+      g.fillStyle = colors.ink;
+      g.font = `600 ${Math.max(11, Math.min(17, 0.8 * S))}px ${FONT}`;
+      g.fillText(s.target(k).finger, xs[i], line0 + (left ? ext.bottom + 0.9 : ext.top - 0.9) * S);
+      g.globalAlpha = 1;
+      if (dev !== undefined && !mark?.ok) played.push({ k, dev, note: wrong });
+    });
+    for (let i = 0; i < beams; i++) {
+      const y = end - dir * (i * 0.75 + 0.22) * S;
+      line(g, stem[0], y, stem.at(-1), y, colors.ink, 0.45 * S);
+    }
+    if (tuplet) {
+      const mid = (stem[0] + stem.at(-1)) / 2;
+      g.fillStyle = colors.ink; g.font = `${1.3 * S}px ${FONT}`; g.fillText(tuplet, mid, bracket);
+      for (const [a, z] of [[stem[0], mid - 0.8 * S], [stem.at(-1), mid + 0.8 * S]]) {
+        line(g, a, bracket - dir * 0.45 * S, a, bracket, colors.ink2); line(g, a, bracket, z, bracket, colors.ink2);
+      }
+    }
+  }
+  // Was danebenging, steht dort, wo es wirklich gespielt wurde. Zusätzliche Anschläge sind hohl.
+  const from = b0 * n, to = (b1 + 1) * n;
+  for (const { k, dev, note, hollow } of [...played, ...s.extras.filter(e => e.k >= from && e.k < to).map(e => ({ ...e, hollow: true }))]) {
+    const target = s.target(k), x = X(s.time(k) + dev / 1000);
+    const q = note === undefined || (note - target.midi) % 12 === 0 ? { staff: target.staff, sign: '' } : spell(foldKey(note, target.midi, run.range), key);
+    ledger(x, q.staff - base);
+    noteHead(x, q.staff - base, colors.out, 1, hollow);
+    if (q.sign) drawGlyph(g, SIGNS[q.sign], x - 1.35 * S, Y(q.staff - base), S, colors.out);
+  }
+  g.restore();
+  if (keysW) drawSideKeys(g, W, keysW, top, laneH, now, p => Y(p - base), S / 2);
+  return nowX;
+}
+
+function drawLane(now) {
+  const { g, w, h } = prep($('lane'));
+  const s = run.session, p = run.progress, t = performance.now();
+  const factor = factorFor(p.streak), level = colors['l' + factor];
+  // Drei Schläge sichtbar, aber nie so schnell oder langsam, dass es unlesbar wird.
+  // Ein Tempowechsel verschiebt den Maßstab weich.
+  run.viewBeat += (60 / s.seg(s.indexAt(now)).bpm - run.viewBeat) * 0.04;
+  const seconds = Math.min(4, Math.max(2, 3 * run.viewBeat)) * (w < 700 ? 0.7 : 1);
+  const head = s.pattern ? 60 : 80, rest = h - head - (s.pattern ? 8 : 30);
+  const laneH = Math.min(s.pattern ? 460 : 240, rest), top = head + (rest - laneH) / 2;
+  g.fillStyle = colors.surface; g.beginPath(); g.roundRect(0, top, w, laneH, 6); g.fill();
+  const glow = Math.max(0, 1 - (t - run.levelAt) / 700);
+  g.globalAlpha = (factor - 1) * 0.05 + glow * 0.35;
+  g.fillStyle = level; g.fill();
+  g.globalAlpha = 1;
+
+  const nowX = (s.pattern ? drawStaffLane : drawRhythmLane)(g, w, top, laneH, now, seconds);
   line(g, nowX, top - 6, nowX, top + laneH + 6, colors.ink, 3);
 
+  g.textAlign = 'center';
   const beatNo = beatAt(now), res = run.result;
   g.fillStyle = colors.ink;
   if (beatNo < BEATS && !s.hits.size) {
-    g.font = '600 64px ' + FONT;
-    g.fillText(Math.max(1, beatNo + 1), nowX, top - 42);
+    g.font = `600 ${s.pattern ? 48 : 64}px ${FONT}`;
+    g.fillText(Math.max(1, beatNo + 1), nowX, top - (s.pattern ? 32 : 42));
   } else if (res) {
     g.globalAlpha = Math.max(0, Math.min(1, 2 - (t - res.at) / 500));
     g.font = `600 ${res.label === 'Perfekt' ? 38 : 30}px ${FONT}`;
@@ -1148,6 +1292,189 @@ function drawLane(now) {
   // Bricht die Serie ohne Anschlag ab, etwa in einer Pause, folgt auch die Farbe.
   if (factor !== run.factor) { run.factor = factor; setLevel(factor); }
 }
+
+// ---------- Klaviatur ----------
+const IVORY = '#e6ebe9', EBONY = '#16201e';
+// Startseite: waagerecht, marks ordnet jeder Taste der Übung ihren Namen zu.
+function drawKeys(id, { lo, hi }, marks) {
+  const { g, w, h } = prep($(id));
+  const all = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i), whites = all.filter(m => !isBlack(m));
+  const ww = Math.min(w / whites.length, h * 0.5), bw = ww * 0.62, left = (w - ww * whites.length) / 2;
+  g.textAlign = 'center';
+  for (const black of [false, true]) for (const m of all) {
+    if (isBlack(m) !== black) continue;
+    const before = whites.filter(x => x < m).length;
+    const x = left + before * ww - (black ? bw / 2 : 0), kw = black ? bw : ww, kh = black ? h * 0.6 : h - 1;
+    g.beginPath(); g.roundRect(x + 0.5, 0, kw - 1, kh, [0, 0, 4, 4]);
+    g.fillStyle = black ? EBONY : IVORY; g.fill();
+    g.strokeStyle = EBONY; g.lineWidth = 1; g.stroke();
+    const label = marks.get(m);
+    if (!label) continue;
+    const r = Math.min(13, kw * 0.42), cx = x + kw / 2, cy = kh - r - 5;
+    g.fillStyle = black ? IVORY : EBONY; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    if (r < 11 && (black || r < 6 || label.length > 1)) continue;
+    g.fillStyle = black ? EBONY : IVORY;
+    g.font = `600 ${Math.round(label.length > 2 ? r * 0.95 : r * 1.25)}px ${FONT}`;
+    g.fillText(label, cx, cy + 1);
+  }
+}
+
+// Beim Spielen: senkrecht, tiefe Töne unten. rowY liefert die Mitte einer weißen Taste, kh ihre Höhe.
+function drawSideKeys(g, x, w, top, laneH, now, rowY, kh) {
+  const s = run.session, next = nextTarget(now), t = performance.now(), target = i => i < s.limit ? s.target(i).midi : null;
+  const rows = [];
+  for (let p = 0; p < 75; p++) {
+    const y = rowY(p), midi = 12 * Math.floor(p / 7) + MAJOR[p % 7];
+    if (y + kh / 2 < top || y - kh / 2 > top + laneH) continue;
+    rows.push({ midi, y, black: false });
+    if (isBlack(midi + 1)) rows.push({ midi: midi + 1, y: y - kh / 2, black: true });
+  }
+  g.save();
+  g.beginPath(); g.roundRect(x, top, w, laneH, [0, 6, 6, 0]); g.clip();
+  for (const black of [false, true]) for (const q of rows) {
+    if (q.black !== black) continue;
+    const kw = black ? w * 0.6 : w, hh = black ? kh * 0.62 : kh;
+    g.beginPath(); g.rect(x, q.y - hh / 2, kw, hh);
+    g.fillStyle = black ? EBONY : IVORY; g.fill();
+    const p = run.presses.get(q.midi), alpha = p ? 1 - (t - p.at) / 350 : 0;
+    if (alpha > 0) { g.globalAlpha = alpha; g.fillStyle = colors[p.color || 'line2']; g.fill(); g.globalAlpha = 1; }
+    g.strokeStyle = EBONY; g.lineWidth = 1; g.stroke();
+    if (q.midi !== target(next) && q.midi !== target(next + 1)) continue;
+    // Nächste Taste gefüllt, übernächste nur umrandet
+    g.beginPath(); g.roundRect(x + kw - 31, q.y - hh * 0.32, 26, hh * 0.64, hh * 0.32);
+    g.fillStyle = g.strokeStyle = black ? IVORY : EBONY;
+    if (q.midi === target(next)) g.fill(); else { g.globalAlpha = 0.6; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1; }
+  }
+  g.restore();
+}
+
+// ---------- Notenbild ----------
+const svgLine = (x1, y1, x2, y2, width) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="currentColor" stroke-width="${width}"/>`;
+const svgText = (x, y, size, text, cls = '') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="currentColor" class="${cls}">${text}</text>`;
+
+// Höhe des äußersten Balkens, der Klammer und des äußeren Rands einer Notengruppe. s ist der Linienabstand.
+function groupEnds(ys, n, s, up) {
+  const { beams, tuplet } = notation(n), dir = up ? -1 : 1;
+  const end = (up ? Math.min(...ys) : Math.max(...ys)) + dir * s * (2.9 + Math.max(0, beams - 1) * 0.55);
+  const bracket = end + dir * s * 0.9;
+  return { end, bracket, edge: tuplet ? bracket + dir * s * 0.8 : end };
+}
+// Platzbedarf der ganzen Übung in Linienabständen, gemessen ab der obersten Linie.
+function staffExtent(notes, n, hand) {
+  let top = hand === 'left' ? 0 : -1.6, bottom = hand === 'left' ? 4 : 5.6;
+  for (let b = 0; b < notes.length; b++) {
+    const pos = Array.from({ length: n }, (_, i) => staffPos(notes[(b * n + i) % notes.length], hand)), ys = pos.map(p => 4 - p / 2);
+    const { edge } = groupEnds(ys, n, 1, mean(pos) < 4);
+    top = Math.min(top, edge, ...ys.map(y => y - 0.5)); bottom = Math.max(bottom, edge, ...ys.map(y => y + 0.5));
+  }
+  return { top, bottom };
+}
+
+// Eine Notengruppe über einem Schlag.
+function noteGroup(xs, ys, n, s, up) {
+  const { beams, tuplet } = notation(n), dir = up ? -1 : 1, rx = s * 0.62;
+  const { end, bracket, edge } = groupEnds(ys, n, s, up);
+  const stem = xs.map(x => x - dir * (rx - s * 0.07));
+  let out = '';
+  xs.forEach((x, i) => {
+    out += `<ellipse cx="${x}" cy="${ys[i]}" rx="${rx}" ry="${s * 0.43}" transform="rotate(-20 ${x} ${ys[i]})" fill="currentColor"/>`;
+    out += svgLine(stem[i], ys[i], stem[i], end, s * 0.13);
+  });
+  for (let b = 0; b < beams; b++) {
+    const y = end - dir * (b * s * 0.75 + s * 0.22);
+    out += svgLine(stem[0] - s * 0.065, y, stem.at(-1) + s * 0.065, y, s * 0.45);
+  }
+  if (tuplet) {
+    const y = bracket, mid = (stem[0] + stem.at(-1)) / 2, size = s * 1.5, gap = s * 0.8;
+    out += svgText(mid, y + size * 0.36, size, tuplet);
+    for (const [a, z] of [[stem[0], mid - gap], [stem.at(-1), mid + gap]])
+      out += `<path d="M${a} ${y - dir * s * 0.45}V${y}H${z}" fill="none" stroke="currentColor" stroke-width="${s * 0.1}"/>`;
+  }
+  return { out, edge };
+}
+
+function unitIcon(n) {
+  const gap = n > 1 ? Math.min(20, 60 / (n - 1)) : 0, x0 = 39 - gap * (n - 1) / 2;
+  const { out } = noteGroup(Array.from({ length: n }, (_, i) => x0 + i * gap), Array(n).fill(38), n, 6.4, true);
+  return `<svg viewBox="0 0 78 44" aria-hidden="true">${out}</svg>`;
+}
+
+// Zeichen in Einheiten mit Linienabstand 10: [Pfad, Strichstärke], 0 heißt gefüllt. Schlüssel: oberste Linie bei 0.
+const dot = (x, y, r) => [`M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, 0];
+const TREBLE = [['M14 34C8 33 8 23 16 23C26 23 26 40 14 40C1 40-1 26 7 16C13 8 21 3 20-8C19.5-16 14-16 13-7C12.5 0 16 22 18 45C19 55 8 56 8 49', 2.3], dot(10.5, 48.5, 3)];
+const BASS = [['M2 11C1 3 7-1 13 0C21 1 23 8 21 15C19 24 11 31 1 35C10 28 15.5 21 16 12C16.3 5 14 2 11 2C7 2 5 4 4.5 7Z', 0], dot(5.5, 10, 3.6), dot(26, 5, 1.9), dot(26, 15, 1.9)];
+const SIGNS = {
+  '#': [['M-2-12V13M2.5-13V12', 1.2], ['M-5-2.5L5.5-6M-5 6L5.5 2.5', 2.8]],
+  b: [['M-3-17V6C3 3 6-1 3.5-4C1.5-6-1.5-4-3-2', 1.6]],
+  n: [['M-3-13V6M3-6V13', 1.2], ['M-3-3L3-5.5M-3 5.5L3 3', 2.6]],
+};
+const glyphSvg = (glyph, x, y) => `<g transform="translate(${x} ${y})">${glyph.map(([d, sw]) =>
+  `<path d="${d}" ${sw ? `fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round"` : 'fill="currentColor"'}/>`).join('')}</g>`;
+const paths = new Map();
+function drawGlyph(g, glyph, x, y, S, color) {
+  g.save(); g.translate(x, y); g.scale(S / 10, S / 10);
+  g.fillStyle = g.strokeStyle = color; g.lineCap = 'round';
+  for (const [d, sw] of glyph) {
+    if (!paths.has(d)) paths.set(d, new Path2D(d));
+    if (sw) { g.lineWidth = sw; g.stroke(paths.get(d)); } else g.fill(paths.get(d));
+  }
+  g.restore();
+}
+
+// Mit Tönen als Notenzeile, ohne als Rhythmus auf einer Linie.
+function staffSvg(exercise, n, bars) {
+  const S = 10, count = bars * BEATS * n, gap = Math.max(n > 6 ? 19 : 24, 96 / n), hand = exercise?.hand;
+  const y = p => 40 - p * S / 2;
+  let x = 8, body = '', top = 0, bottom = 40;
+  if (exercise) {
+    body += glyphSvg(hand === 'left' ? BASS : TREBLE, x, 0);
+    top = hand === 'left' ? 0 : -16; bottom = hand === 'left' ? 40 : 56;
+    x += 42;
+    for (const { sign, pos } of keySignature(exercise.key, hand)) { body += glyphSvg(SIGNS[sign], x, y(pos)); x += 11; }
+  }
+  x += 8;
+  body += svgText(x, 18, 25, 4, 'finger') + svgText(x, 38, 25, 4, 'finger');
+  x += 30;
+  const fingers = [];
+  for (let k = 0; k < count; k += n) {
+    const xs = [], ys = [], pos = [];
+    for (let i = 0; i < n; i++) {
+      const q = exercise?.notes[(k + i) % exercise.notes.length], p = q ? staffPos(q, hand) : 4;
+      xs.push(x); ys.push(y(p)); pos.push(p);
+      if (q) {
+        fingers.push([x, q.finger]);
+        for (let l = -2; l >= p; l -= 2) body += svgLine(x - 10, y(l), x + 10, y(l), 1);
+        for (let l = 10; l <= p; l += 2) body += svgLine(x - 10, y(l), x + 10, y(l), 1);
+      }
+      x += gap;
+    }
+    const up = !exercise || mean(pos) < 4, { out, edge } = noteGroup(xs, ys, n, S, up);
+    body += out;
+    top = Math.min(top, edge, ...ys.map(v => v - 5)); bottom = Math.max(bottom, edge, ...ys.map(v => v + 5));
+    if ((k + n) % (BEATS * n) === 0) { body += svgLine(x, exercise ? 0 : 10, x, exercise ? 40 : 30, 1.5); x += 20; }
+    else x += 5;
+  }
+  const w = Math.ceil(x - 20 + 1);
+  let lines = '';
+  for (const l of exercise ? [0, 2, 4, 6, 8] : [4]) lines += svgLine(0, y(l), w, y(l), 0.8);
+  // Fingersatz rechts über, links unter dem System
+  if (exercise) {
+    const fy = hand === 'left' ? bottom + 17 : top - 7;
+    for (const [fx, f] of fingers) body += svgText(fx, fy, 14, f, 'finger');
+    if (hand === 'left') bottom += 20; else top -= 20;
+  }
+  top -= 3; bottom += 3;
+  return `<svg viewBox="0 ${top} ${w} ${bottom - top}" style="width:min(100%,${w}px);min-width:${Math.round(w * 0.7)}px" role="img" aria-label="${exercise ? 'Beginn der Übung als Noten' : 'Rhythmus eines Takts'}">${lines}${body}</svg>`;
+}
+
+function renderTask() {
+  const exercise = currentExercise();
+  $('taskText').textContent = describeTask({ ...settings, bars: roundBars(), exercise });
+  $('staff').innerHTML = staffSvg(exercise, settings.n, exercise?.type === 'hanon' ? 2 : 1);
+  $('taskKeys').hidden = !exercise;
+  if (exercise && !$('setup').hidden) drawKeys('taskKeys', keyboardRange(exercise.notes), new Map(exercise.notes.map(q => [q.midi, q.name])));
+}
+
 const fmtNum = n => n.toLocaleString('de-DE');
 
 let points = []; // für die Abfrage per Maus
@@ -1363,17 +1690,17 @@ for (let i = 0; i < 8; i++) {
   $('bars').append(el);
 }
 for (const u of UNITS) {
-  const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span'), b = document.createElement('b');
+  const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span');
   input.type = 'radio'; input.name = 'unit'; input.value = u.n; input.checked = u.n === settings.n;
   input.setAttribute('aria-label', u.name);
-  b.textContent = u.n; span.append(b, u.name); label.append(input, span);
-  input.onchange = () => { settings.n = u.n; save(); };
+  span.innerHTML = unitIcon(u.n); span.append(u.name); label.append(input, span);
+  input.onchange = () => { settings.n = u.n; save(); renderTask(); };
   $('units').append(label);
 }
 function setBpm(v) {
   settings.bpm = Math.max(30, Math.min(240, Math.round(v) || settings.bpm));
   $('bpm').value = $('bpmRange').value = settings.bpm;
-  save();
+  save(); renderTask();
 }
 $('bpm').onchange = e => setBpm(+e.target.value);
 $('bpmRange').oninput = e => setBpm(+e.target.value);
@@ -1413,13 +1740,14 @@ function showPrefs() {
   // Vorgegebene Töne sind nur in der Laufzeile zu sehen.
   $('view').disabled = !!settings.exercise;
   $('view').value = settings.exercise ? 'takt' : settings.view;
+  renderTask();
 }
 $('roundBars').onchange = e => {
   settings.ladder = e.target.value === 'ladder';
   if (!settings.ladder) settings.bars = +e.target.value;
   save(); showPrefs();
 };
-$('inc').onchange = e => { settings.inc = +e.target.value; save(); };
+$('inc').onchange = e => { settings.inc = +e.target.value; save(); renderTask(); };
 for (const id of ['exercise', 'key', 'hand']) $(id).onchange = e => { settings[id] = e.target.value; save(); showPrefs(); };
 showPrefs();
 $('tones').checked = settings.tones;
@@ -1453,9 +1781,11 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
 addEventListener('resize', redraw);
 function redraw() {
   readColors();
+  renderTask();
   if (!$('review').hidden) drawReview(shown.stats(settings.tol));
 }
 readColors();
+renderTask();
 $('bpm').value = $('bpmRange').value = settings.bpm;
 showOffset();
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }).catch(() => {});
