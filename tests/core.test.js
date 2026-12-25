@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, calibrationResult, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, calibrationResult, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -95,11 +95,123 @@ test('zufälliges Spiel wird als unzuverlässig gemeldet', () => {
   assert.equal(s.stats(20).unreliable, true);
 });
 
-test('Kalibrierung: Median, zu wenige und ungleichmäßige Anschläge', () => {
-  const ok = make({ n: 1, bpm: 80 }); play(ok, 16, k => k === 5 ? 120 : 42);
-  assert.deepEqual(calibrationResult(ok), { offsetMs: 42 });
-  const few = make({ n: 1, bpm: 80 }); play(few, 6); assert.match(calibrationResult(few).error, /6 von 16/);
-  const wild = make({ n: 1, bpm: 80 }); play(wild, 16, k => k % 2 ? 90 : -90); assert.ok(calibrationResult(wild).error);
+// Spielt Viertel in die Kalibrierung; raw(k) ist die ungefilterte Abweichung des Geräts.
+const calibrate = (raw, max = 80) => {
+  const s = make({ n: 1, bpm: 80 }), c = new Calibration(s);
+  let k = 0;
+  for (; k < max && c.phase !== 'done' && c.phase !== 'error'; k++) c.add(s.add(s.time(k) + raw(k) / 1000));
+  return { c, k };
+};
+const noise = (k, a) => a * Math.sin(k * 2.399); // reproduzierbare Streuung, Mittel nahe 0
+
+test('Kalibrierung: gleichmäßiges Spiel endet früh, Einschwingen und Ausreißer zählen nicht', () => {
+  const { c, k } = calibrate(k => k < 4 ? 150 : k === 7 ? 160 : 42 + noise(k, 5));
+  assert.equal(c.phase, 'done');
+  assert.ok(Math.abs(c.offsetMs - 42) <= 2, String(c.offsetMs));
+  assert.ok(k <= 24, String(k));
+  assert.equal(c.confirmed, true); near(c.residual, 0, 3);
+});
+
+test('Kalibrierung: ungleichmäßiges Spiel misst länger oder bricht nach 40 ab', () => {
+  const even = calibrate(k => 42 + noise(k, 5)).k, rough = calibrate(k => 42 + noise(k, 18));
+  assert.ok(rough.k > even); assert.equal(rough.c.phase, 'done');
+  const wild = calibrate(k => k % 2 ? 90 : -90);
+  assert.equal(wild.c.phase, 'error'); assert.equal(wild.k, 40);
+  assert.equal(wild.c.s.offsetMs, 0);
+});
+
+test('Kalibrierung: abweichender Gegentest wird nicht bestätigt', () => {
+  const { c } = calibrate(k => k < 14 ? 40 : 70);
+  assert.equal(c.phase, 'done'); assert.equal(c.confirmed, false); near(c.residual, 30);
+});
+
+test('Tempowechsel: Raster bleibt stetig, Zuordnung und Toleranz folgen', () => {
+  const s = make({ n: 4, bpm: 120 });
+  s.setTempo(16, 240);
+  near(s.time(16), 12); near(s.time(20), 12.25); near(s.indexAt(12.25), 20); near(s.indexAt(9.5), -4);
+  for (let k = 0; k < 40; k++) near(s.indexAt(s.time(k)), k);
+  play(s, 40, () => -6);
+  const st = s.stats(20); near(st.mean, -6); assert.equal(st.missed, 0); assert.equal(st.rate, 1);
+  assert.equal(s.tolerance(50, 0), 31.25); assert.equal(s.tolerance(50, 16), 15.625); assert.equal(s.stats(50).tolMin, 15.625);
+});
+
+// Spielt die Leiter Note für Note; dev(k, bpm) === null lässt die Note aus.
+const climb = (count, dev, o = {}, inc = 5) => {
+  const s = make({ bpm: 80, ...o }), l = new Ladder(s, 20, inc);
+  for (let k = 0; k < count; k++) {
+    const d = dev(k, s.seg(k).bpm);
+    if (d !== null) s.add(s.time(k) + d / 1000);
+    l.advance(s.time(k) + s.seg(k).step * 0.5 + 0.051);
+    l.advance(s.time(k + 1));
+  }
+  return { s, l };
+};
+
+test('Tempo-Leiter steigt nur bei 90 % und genau nach vier Takten', () => {
+  const { s, l } = climb(64 * 3, () => 0);
+  assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [4, 85], [8, 90], [12, 95]]);
+  assert.deepEqual(s.segs.map(x => x.k), [0, 64, 128, 192]);
+  assert.equal(l.top, 90);
+  const held = climb(64 * 3, (k, bpm) => bpm === 85 ? 40 : 0).l;
+  assert.deepEqual(held.stages.map(x => x.bpm), [80, 85, 85, 85]); assert.equal(held.top, 80);
+  assert.deepEqual(held.byTempo().map(x => [x.bpm, x.rate, x.tries]), [[80, 1, 1], [85, 0, 2]]);
+  assert.equal(climb(64, k => k < 4 ? null : 0).l.stages[1].bpm, 85); // 44 von 48
+  assert.equal(climb(64, k => k < 5 ? null : 0).l.stages[1].bpm, 80); // 43 von 48
+});
+
+test('Tempo-Leiter: Grenze 240, Pause und vierter Takt', () => {
+  assert.deepEqual(climb(128, () => 0, { bpm: 236 }, 10).l.stages.map(x => x.bpm), [236, 240, 240]);
+  assert.deepEqual(climb(128, () => null).l.stages.map(x => x.bpm), [80, 80, 80]);
+  assert.equal(climb(64, k => k >= 48 ? null : 0).l.stages[1].bpm, 85);
+});
+
+test('Tempo-Leiter: Zusatznoten zählen gegen die Stufe', () => {
+  const s = make({ bpm: 80 }), l = new Ladder(s, 20, 5);
+  for (let k = 0; k < 48; k++) { s.add(s.time(k)); s.add(s.time(k) + 0.06); }
+  assert.equal(l.advance(s.time(48)).passed, false);
+});
+
+test('Tempo-Leiter schlägt einen passenden Beginn vor', () => {
+  assert.equal(climb(64 * 5, () => 0).l.suggest().bpm, 90); // geschafft bis 100
+  assert.equal(climb(64, () => 60).l.suggest().bpm, 70);
+  assert.equal(climb(10, () => 0).l.suggest().bpm, 80);
+});
+
+const names = (...a) => buildExercise(...a).notes.map(n => n.name).join(' ');
+const fingers = (...a) => buildExercise(...a).notes.map(n => n.finger).join('');
+test('Übungen: Töne, Namen und Fingersätze', () => {
+  assert.equal(names('five', 'C', 'right'), 'C D E F G F E D');
+  assert.equal(names('scale', 'F', 'right'), 'F G A B C D E F E D C B A G');
+  assert.equal(names('scale', 'E', 'right').slice(0, 27), 'E Fis Gis A H Cis Dis E Dis');
+  assert.equal(names('triad', 'D', 'left'), 'D Fis A D A Fis');
+  assert.equal(names('hanon', 'C', 'right').slice(0, 31), 'C E F G A G F E D F G A H A G F');
+  assert.equal(fingers('scale', 'G', 'right'), '12312345432132');
+  assert.equal(fingers('scale', 'F', 'right'), '12341234321432');
+  assert.equal(fingers('scale', 'C', 'left'), '54321321231234');
+  assert.equal(fingers('triad', 'E', 'left'), '532123');
+  for (const type of Object.keys(EXERCISES)) for (const key of 'CGDAEF') for (const hand of ['right', 'left']) {
+    const { notes } = buildExercise(type, key, hand);
+    for (const q of notes) assert.ok(q.finger >= 1 && q.finger <= 5 && Number.isInteger(q.midi) && q.name);
+  }
+});
+
+test('Falscher Ton: kein Treffer, Rhythmus zählt trotzdem, Oktave ist frei', () => {
+  const pattern = buildExercise('five', 'C', 'right').notes;
+  const s = make({ pattern }), p = new Progress(s, 20);
+  assert.equal(p.hit(s.add(s.time(0), 60)).label, 'Perfekt');
+  assert.equal(p.hit(s.add(s.time(1), 50)).label, 'Perfekt'); // D, eine Oktave tiefer
+  assert.equal(p.hit(s.add(s.time(2) + 0.004, 65)).label, 'Falscher Ton');
+  assert.equal(p.streak, 0);
+  p.hit(s.add(s.time(3) + 0.012, 65));
+  const st = s.stats(20);
+  assert.equal(st.wrong, 1); near(st.rate, 0.75); near(st.mean, 4);
+  assert.equal(st.fingers[2], null); near(st.fingers[3].mean, 12);
+});
+
+test('Fingerprofil benennt den auffälligen Finger', () => {
+  const pattern = buildExercise('scale', 'C', 'right').notes, s = make({ pattern });
+  for (let k = 0; k < 112; k++) s.add(s.time(k) + (s.target(k).finger === 1 ? 0.014 : 0), s.target(k).midi);
+  assert.match(summarize(s.stats(20)), /Finger 1 \(Daumen\): im Mittel 14 ms zu spät/);
 });
 
 // Spielt mit Fortschritt; dev(k) === null lässt die Note aus. Gibt die Hinweise je Takt zurück.

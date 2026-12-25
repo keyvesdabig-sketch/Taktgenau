@@ -13,11 +13,14 @@ Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei
 
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
 - Metronom mit Einzähler und zuschaltbarer Unterteilung
-- MIDI-Eingang wählbar, Kalibrierung mit 16 Vierteln, Versatz je Eingang gespeichert
-- Drei Ansichten: Einrichten, Spielen, Auswertung
+- MIDI-Eingang wählbar, Versatz je Eingang gespeichert
+- Kalibrierung, die endet, sobald der Wert genau genug ist, mit Gegentest; wird vor dem ersten Start angeboten
+- Ansichten: Einrichten, Spielen, Auswertung, dazu das Ergebnis der Kalibrierung
 - Zwei Spielansichten: „Serie“ (Treffer in Folge, Skala, Taktfelder) und „Laufzeile“ (Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
 - Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen
 - Runden mit 8 oder 16 Takten oder endlos
+- Tempo-Leiter: läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
+- Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
 - Auswertung mit Sternen, Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
 
 ## Entscheidungen
@@ -31,14 +34,20 @@ Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei
 - Rekord je Einheit, Tempo, Toleranz und Rundenlänge, nur für vollständige Runden.
 - Sterne ab 70, 85 und 95 % Treffern.
 - Belohnungstöne nur bei höherem Faktor und Rekord, weich und auf den nächsten Schlag gelegt, damit sie das Metronom nicht stören.
-- Während des Spielens sind keine Einstellungen und keine Millisekunden zu sehen.
+- Während des Spielens sind keine Einstellungen und keine Millisekunden zu sehen (außer beim Kalibrieren).
+- Kalibrierung: 4 Anschläge zum Einschwingen, dann Mittelwert ohne Ausreißer, bis der Standardfehler höchstens 2,5 ms beträgt (mindestens 10 Werte, Schluss nach 40 Anschlägen). Gegentest mit 8 Schlägen, bestätigt bis 10 ms Abweichung. Gerätelatenz und persönliche Neigung, vor oder nach dem Klick zu spielen, lassen sich per MIDI nicht trennen.
+- Tempo-Leiter: Stufen zu 4 Takten. Die ersten 3 zählen, im 4. wird das nächste Tempo angekündigt. Ab 90 % geht es weiter, sonst bleibt das Tempo. Zusätzliche Anschläge zählen dagegen.
+- Klaviermodus: Die Oktavlage ist frei. Ein falscher Ton ist kein Treffer, seine Zeit zählt aber für die Rhythmuswerte, nicht für das Fingerprofil. Nur in der Laufzeile. Hanon geht hier über eine Oktave, im Original über zwei.
+- Das Fingerprofil setzt voraus, dass der angezeigte Fingersatz gespielt wird. MIDI überträgt keine Finger.
 
 ## Offen
 
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
+- [ ] Neue Kalibrierung, Tempo-Leiter und Klaviermodus mit echtem Keyboard testen
+- [ ] Klaviermodus für beide Hände zusammen
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten
 
-- Prüfung von Tonhöhen und Fingersätzen
+- Prüfung, ob der angezeigte Fingersatz wirklich gespielt wird
 - Übungsverlauf über mehrere Tage
