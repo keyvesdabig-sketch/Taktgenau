@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taktgenau</title>
+<style>
+body {
+  color-scheme: light;
+  --page: #e9edeb; --surface: #fbfcfb; --ink: #14201e; --ink2: #55625f;
+  --line: #cfd6d3; --line2: #8f9b97; --band: #dcebf4; --in: #0f6fb0; --out: #d2500f;
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    color-scheme: dark;
+    --page: #0e1514; --surface: #17201f; --ink: #edf2f0; --ink2: #a0ada9;
+    --line: #2f3b39; --line2: #6d7b77; --band: #1c3444; --in: #3a93d6; --out: #dd6a2c;
+  }
+}
+/* Die Spielansicht ist immer dunkel, damit der Moduswechsel sofort erkennbar ist. */
+body[data-view=play] {
+  color-scheme: dark;
+  --page: #0e1514; --surface: #17201f; --ink: #edf2f0; --ink2: #a0ada9;
+  --line: #2f3b39; --line2: #6d7b77; --band: #1c3444; --in: #3a93d6; --out: #dd6a2c;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.4 Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 1180px; margin: 0 auto; padding: 20px 24px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; }
+h2 { font-size: 16px; font-weight: 600; margin: 0; }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+button, select, input[type=number] {
+  background: var(--surface); border: 1px solid var(--line2); border-radius: 4px;
+  min-height: 36px; padding: 4px 12px;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button.primary { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--in); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }
+input[type=range] { accent-color: var(--in); min-width: 0; }
+.panel { background: var(--surface); border-radius: 6px; padding: 16px 18px; min-width: 0; }
+canvas { display: block; width: 100%; }
+
+/* Einrichten */
+#setup { max-width: 900px; margin: 0 auto; }
+#units { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 24px; }
+#units label { position: relative; cursor: pointer; }
+#units input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
+#units span {
+  display: block; text-align: center; padding: 12px 2px; border-radius: 4px;
+  border: 1px solid var(--line2); background: var(--surface); font-size: 14px; white-space: nowrap;
+}
+#units b { display: block; font-size: 28px; line-height: 1.1; font-weight: 600; }
+#units input:checked + span { background: var(--ink); color: var(--page); border-color: var(--ink); }
+#units input:focus-visible + span { outline: 2px solid var(--in); outline-offset: 2px; }
+.tempo { display: flex; align-items: center; gap: 14px; margin: 24px 0; }
+#bpm { width: 128px; font-size: 48px; font-weight: 600; padding: 0 6px; text-align: right; }
+#bpmRange { flex: 1; }
+#start { width: 100%; font-size: 24px; min-height: 68px; }
+#message { min-height: 24px; margin: 14px 0; }
+.prefs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; font-size: 15px; }
+.prefs > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 36px; }
+.prefs .name { width: 92px; color: var(--ink2); }
+.prefs input[type=range] { flex: 1; }
+#input { flex: 1; min-width: 0; }
+#offset { width: 84px; }
+#lamp { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line2); }
+#lamp.on { background: var(--in); border-color: var(--in); }
+
+/* Spielen */
+#play {
+  min-height: calc(100vh - 40px); display: grid; gap: 16px;
+  grid-template-rows: auto 1fr auto auto auto;
+}
+.playHead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+#playTitle { color: var(--ink2); font-size: 18px; }
+#stop { justify-self: end; min-width: 110px; min-height: 44px; }
+#beats { display: flex; gap: 14px; }
+#beats i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line2); }
+#beats i.on { background: var(--ink); border-color: var(--ink); }
+.streak { align-self: center; text-align: center; }
+#big { font-size: clamp(110px, 30vh, 260px); font-weight: 600; line-height: 1; }
+#bigLabel { font-size: 20px; }
+#best { color: var(--ink2); font-size: 18px; min-height: 26px; margin-top: 4px; }
+#meter { height: 120px; }
+#play.takt { grid-template-rows: auto 1fr auto; }
+#taktBox { position: relative; min-height: 280px; }
+#takt { position: absolute; inset: 0; height: 100%; }
+#playInfo { display: block; white-space: nowrap; color: var(--ink); min-height: 25px; }
+#hint { text-align: center; font-size: 26px; font-weight: 600; min-height: 38px; }
+#bars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; }
+#bars div { position: relative; height: 56px; border-radius: 4px; background: var(--surface); overflow: hidden; border: 2px solid transparent; }
+#bars div.now { border-color: var(--line2); }
+#bars i { position: absolute; inset: auto 0 0 0; height: 0; background: var(--in); opacity: .55; }
+#bars div.clean i { opacity: 1; }
+#bars div.clean { animation: clean .7s ease-out; }
+@keyframes clean { 0% { box-shadow: 0 0 0 0 var(--ink); border-color: var(--ink); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { #bars div.clean { animation: none; } }
+
+/* Auswertung */
+#verdict { font-size: 30px; line-height: 1.25; max-width: 30em; margin: 12px 0 20px; text-wrap: balance; }
+.result { display: flex; flex-wrap: wrap; gap: 18px 56px; align-items: flex-end; margin-bottom: 24px; }
+.result b { display: block; font-size: 64px; line-height: 1; font-weight: 600; }
+.result > div > span { color: var(--ink2); }
+.next { margin-left: auto; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.actions button { min-height: 48px; padding: 4px 20px; }
+.panelHead { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; min-height: 30px; }
+#readout { margin-left: auto; font-size: 18px; }
+#timeline { height: 280px; }
+#profile { height: 230px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--ink2); font-size: 14px; margin-top: 8px; }
+.legend svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; overflow: visible; }
+.lower { display: grid; grid-template-columns: minmax(280px, 2fr) 3fr; gap: 14px; margin-top: 14px; }
+dl { margin: 0; }
+dl div { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
+dl div:last-child { border: 0; }
+dt { color: var(--ink2); }
+dd { margin: 0; font-size: 24px; font-weight: 600; }
+dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
+
+@media (max-width: 760px) {
+  main { padding: 14px; }
+  #units { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
+  .tempo { margin: 16px 0; }
+  .prefs, .lower { grid-template-columns: 1fr; }
+  #play { min-height: calc(100vh - 28px); }
+  #playTitle { font-size: 15px; }
+  #beats { gap: 8px; }
+  #beats i { width: 18px; height: 18px; }
+  #stop { min-width: 0; }
+  #big { font-size: clamp(90px, 22vh, 160px); }
+  #meter { height: 100px; }
+  #hint { font-size: 20px; }
+  #bars { gap: 4px; }
+  #bars div { height: 40px; }
+  #verdict { font-size: 23px; }
+  .next { margin-left: 0; }
+  #readout { margin-left: 0; width: 100%; min-height: 25px; }
+}
+</style>
+</head>
+<body data-view="setup">
+<main>
+  <section id="setup">
+    <h1>Taktgenau</h1>
+    <div id="units" role="radiogroup" aria-label="Rhythmische Einheit"></div>
+    <div class="tempo">
+      <input id="bpm" type="number" min="30" max="240" step="1" aria-label="Tempo in BPM">
+      <span>BPM</span>
+      <input id="bpmRange" type="range" min="30" max="240" step="1" aria-label="Tempo">
+      <button id="tap" type="button">Tap</button>
+    </div>
+    <button id="start" class="primary" type="button">Start</button>
+    <p id="message" role="status"></p>
+    <div class="panel prefs">
+      <div>
+        <label class="name" for="view">Ansicht</label>
+        <select id="view"><option value="serie">Serie</option><option value="takt">Takt</option></select>
+      </div>
+      <div>
+        <span class="name">MIDI</span>
+        <span id="lamp" aria-hidden="true"></span>
+        <span id="midiState">Nicht verbunden</span>
+        <select id="input" aria-label="MIDI-Eingang" hidden></select>
+        <button id="connect" type="button">Verbinden</button>
+      </div>
+      <div>
+        <label class="name" for="tol">Toleranz</label>
+        <select id="tol">
+          <option value="10">± 10 ms</option><option value="15">± 15 ms</option>
+          <option value="20">± 20 ms</option><option value="30">± 30 ms</option>
+          <option value="50">± 50 ms</option>
+        </select>
+      </div>
+      <div>
+        <label class="name" for="offset">Versatz</label>
+        <input id="offset" type="number" step="1" min="-500" max="500"> ms
+        <button id="calibrate" type="button">Kalibrieren</button>
+      </div>
+      <div>
+        <label class="name" for="volume">Klick</label>
+        <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Lautstärke des Klicks">
+        <label><input id="sub" type="checkbox"> mit Unterteilung</label>
+      </div>
+    </div>
+  </section>
+
+  <section id="play" tabindex="-1" aria-label="Spielen" hidden>
+    <div class="playHead">
+      <div><span id="playTitle"></span><span id="playInfo"></span></div>
+      <div id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <button id="stop" type="button">Stopp</button>
+    </div>
+    <div class="streak" id="streakBox">
+      <div id="big"></div>
+      <div id="bigLabel"></div>
+      <div id="best"></div>
+    </div>
+    <div id="taktBox"><canvas id="takt" role="img" aria-label="Aktueller Takt: Zielzeiten und deine Anschläge, eine Zeile pro Schlag"></canvas></div>
+    <canvas id="meter" role="img" aria-label="Letzte Anschläge: links zu früh, rechts zu spät"></canvas>
+    <p id="hint"></p>
+    <div id="bars" aria-hidden="true"></div>
+  </section>
+
+  <section id="review" hidden>
+    <span id="reviewTitle"></span>
+    <h1 id="verdict" tabindex="-1"></h1>
+    <div class="result">
+      <div><b id="kRate"></b><span id="kRateLabel"></span></div>
+      <div><b id="kBest"></b><span>beste Serie</span></div>
+      <div class="next">
+        <p id="suggestion"></p>
+        <div class="actions">
+          <button id="nextTempo" class="primary" type="button"></button>
+          <button id="again" type="button">Nochmal</button>
+          <button id="toSetup" type="button">Einstellungen</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panelHead"><h2>Zeitachse</h2><span id="readout"></span></div>
+      <canvas id="timeline" role="img" aria-label="Abweichung jedes Anschlags in Millisekunden"></canvas>
+      <div class="legend">
+        <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>in der Toleranz</span>
+        <span><svg><circle cx="6" cy="6" r="4" fill="none" stroke="var(--out)" stroke-width="2"/></svg>außerhalb</span>
+        <span><svg><rect x="2" y="2" width="8" height="8" fill="none" stroke="var(--ink2)" stroke-width="1.5"/></svg>ausgelassen</span>
+        <span><svg><path d="M2 2L10 10M10 2L2 10" stroke="var(--ink2)" stroke-width="2"/></svg>zusätzlich</span>
+      </div>
+    </div>
+    <div class="lower">
+      <div class="panel">
+        <h2>Kennzahlen</h2>
+        <dl>
+          <div><dt>Mittlere Abweichung</dt><dd id="kMean"></dd></div>
+          <div><dt>Streuung</dt><dd id="kSd"></dd></div>
+          <div><dt>Ausgelassen</dt><dd id="kMiss"></dd></div>
+          <div><dt>Zusätzlich</dt><dd id="kExtra"></dd></div>
+        </dl>
+      </div>
+      <div class="panel">
+        <h2 id="profileTitle"></h2>
+        <canvas id="profile" role="img" aria-label="Mittlere Abweichung je Position"></canvas>
+        <div class="legend"><span>Balken: Mittelwert in ms. Strich: Streuung.</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* CORE-START: reine Auswertungslogik, ohne Browser testbar */
+const UNITS = [
+  { n: 1, name: 'Viertel' }, { n: 2, name: 'Achtel' }, { n: 3, name: 'Triole' },
+  { n: 4, name: 'Sechzehntel' }, { n: 5, name: 'Quintole' }, { n: 6, name: 'Sextole' },
+  { n: 7, name: 'Septole' }, { n: 8, name: '32stel' },
+];
+const BEATS = 4;
+
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const stdev = a => {
+  if (a.length < 2) return 0;
+  const m = mean(a);
+  return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1));
+};
+const median = a => {
+  const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+};
+
+// Zeiten in Sekunden, Abweichungen in ms. Negativ = zu früh.
+class Session {
+  constructor({ bpm, n, start, offsetMs = 0 }) {
+    Object.assign(this, { bpm, n, start, offsetMs });
+    this.step = 60 / bpm / n;
+    this.positions = n === 1 ? BEATS : n;
+    this.chordWindow = Math.min(0.03, this.step * 0.4);
+    this.hits = new Map();   // Rasterindex -> Abweichung
+    this.extras = [];        // { k, dev }
+    this.first = null; this.last = null;
+    this.groupStart = -Infinity;
+  }
+  time(k) { return this.start + k * this.step; }
+  tolerance(tolMs) { return Math.min(tolMs, this.step * 250); }
+
+  add(rawTime) {
+    const t = rawTime - this.offsetMs / 1000;
+    if (t - this.groupStart < this.chordWindow) return null; // Akkordton
+    this.groupStart = t;
+    const k = Math.round((t - this.start) / this.step);
+    if (k < 0) return null; // Einzähler
+    const dev = (t - this.time(k)) * 1000;
+    const old = this.hits.get(k);
+    if (old === undefined || Math.abs(dev) < Math.abs(old)) {
+      if (old !== undefined) this.extras.push({ k, dev: old });
+      this.hits.set(k, dev);
+      this.first ??= k;
+      this.last = k;
+      return { k, dev, extra: false, replaced: old !== undefined };
+    }
+    this.extras.push({ k, dev });
+    return { k, dev, extra: true };
+  }
+
+  // Gewertet wird vom ersten bis zum letzten Anschlag; Pausen davor und danach zählen nicht.
+  stats(tolMs) {
+    const devs = [...this.hits.values()];
+    if (!devs.length) return null;
+    const tol = this.tolerance(tolMs);
+    const expected = this.last - this.first + 1;
+    const groups = Array.from({ length: this.positions }, () => []);
+    for (const [k, d] of this.hits) groups[k % this.positions].push(d);
+    const sd = stdev(devs);
+    return {
+      count: devs.length, expected, tol, mean: mean(devs), sd,
+      missed: expected - devs.length, extra: this.extras.length,
+      rate: devs.filter(d => Math.abs(d) <= tol).length / expected,
+      // Gleichverteilte Anschläge ergäben 0,29 Rasterschritte Streuung.
+      unreliable: devs.length >= 8 && sd > this.step * 1000 * 0.22,
+      profile: groups.map(g => g.length ? { mean: mean(g), sd: stdev(g), count: g.length } : null),
+    };
+  }
+}
+
+const fmtDev = d => {
+  const r = Math.round(Math.abs(d));
+  return r === 0 ? 'genau' : `${r} ms zu ${d < 0 ? 'früh' : 'spät'}`;
+};
+
+function summarize(st) {
+  if (!st) return 'Keine Anschläge aufgezeichnet.';
+  if (st.unreliable) return 'Die Anschläge streuen so stark, dass sie sich dem Raster nicht sicher zuordnen lassen. Wähle ein langsameres Tempo oder kalibriere neu.';
+  const parts = [Math.abs(st.mean) < 3
+    ? 'Du spielst im Mittel auf dem Klick.'
+    : `Du ${st.mean < 0 ? 'treibst' : 'schleppst'}: im Mittel ${fmtDev(st.mean)}.`];
+  let worst = null;
+  if (st.profile.length > 1) st.profile.forEach((p, i) => {
+    if (!p || p.count < 4) return;
+    const diff = p.mean - st.mean;
+    if (Math.abs(diff) > 5 && Math.abs(diff) > 2 * p.sd / Math.sqrt(p.count) &&
+        (!worst || Math.abs(diff) > Math.abs(worst.diff))) worst = { i, diff, p };
+  });
+  if (worst) parts.push(`Auffällig ist Note ${worst.i + 1}: im Mittel ${fmtDev(worst.p.mean)}.`);
+  return parts.join(' ');
+}
+
+// Ort in der Taktansicht: eine Zeile pro Schlag, x in Rasterschritten ab dem ersten Ziel der Zeile.
+// Jede Zeile reicht von -0,5 bis n-0,5, damit verfrühte Noten bei ihrem eigenen Ziel bleiben.
+function locate(s, k, devMs = 0) {
+  const beat = Math.floor(k / s.n);
+  return { bar: Math.floor(beat / BEATS), row: ((beat % BEATS) + BEATS) % BEATS, x: k - beat * s.n + devMs / 1000 / s.step };
+}
+function locateTime(s, t) {
+  const k = Math.floor((t - s.start) / s.step + 0.5);
+  return { k, ...locate(s, k, (t - s.time(k)) * 1000) };
+}
+
+// Live-Fortschritt: Serie, Takte und kurze Hinweise.
+class Progress {
+  constructor(session, tolMs) {
+    this.s = session;
+    this.tol = session.tolerance(tolMs);
+    this.barSteps = BEATS * session.n;
+    this.streak = 0; this.best = 0;
+    this.toBeat = 0;       // beste Serie vor der laufenden
+    this.record = false;   // in diesem Takt überboten
+    this.lastK = null;
+    this.bars = [];        // abgeschlossene Takte
+    this.cleanRun = 0;
+  }
+  breakStreak() { this.streak = 0; this.toBeat = this.best; }
+
+  hit(r) {
+    if (this.lastK !== null && r.k > this.lastK + 1) this.breakStreak();
+    this.lastK = Math.max(this.lastK ?? 0, r.k);
+    if (r.extra || r.replaced || Math.abs(r.dev) > this.tol) return this.breakStreak();
+    this.streak++;
+    if (this.streak > this.best) {
+      this.best = this.streak;
+      if (this.toBeat >= 8 && this.streak === this.toBeat + 1) this.record = true;
+    }
+  }
+
+  bar(b) {
+    const { s, barSteps } = this;
+    let good = 0, played = 0, sum = 0;
+    for (let k = b * barSteps; k < (b + 1) * barSteps; k++) {
+      const d = s.hits.get(k);
+      if (d === undefined) continue;
+      played++; sum += d;
+      if (Math.abs(d) <= this.tol) good++;
+    }
+    const extra = s.extras.some(e => Math.floor(e.k / barSteps) === b);
+    return { fraction: good / barSteps, played, mean: played ? sum / played : 0, clean: good === barSteps && !extra };
+  }
+
+  // Gibt den Hinweis zum gerade beendeten Takt zurück, sonst null.
+  advance(now) {
+    const { s } = this, late = 0.05; // Spielraum für die Zustellung der MIDI-Nachricht
+    if (this.streak && now > s.time(this.lastK + 1.5) + late) this.breakStreak();
+    let hint = null;
+    while (now > s.time((this.bars.length + 1) * this.barSteps - 0.5) + late) {
+      const bar = this.bar(this.bars.length), before = this.bars.at(-1);
+      this.cleanRun = bar.clean ? this.cleanRun + 1 : 0;
+      hint = this.hint(bar, before);
+      this.record = false;
+      this.bars.push(bar);
+    }
+    return hint;
+  }
+
+  hint(bar, before) {
+    if (this.record) return 'Neue beste Serie';
+    if (this.cleanRun > 1) return `${this.cleanRun} saubere Takte in Folge`;
+    if (bar.clean) return 'Sauberer Takt';
+    if (bar.played >= this.barSteps / 2 && Math.abs(bar.mean) > this.tol / 2)
+      return bar.mean < 0 ? 'Etwas ruhiger, du treibst' : 'Bleib dran, du schleppst';
+    if (before?.played && bar.fraction - before.fraction >= 0.2) return 'Besser als der Takt davor';
+    return '';
+  }
+}
+
+function suggestTempo(st, bpm) {
+  if (st.expected < 16) return { bpm, text: 'Spiele etwas länger, dann bekommst du einen Tempovorschlag.' };
+  const pct = Math.round(st.rate * 100);
+  const next = Math.max(30, Math.min(240, bpm + (st.unreliable || pct < 70 ? -5 : pct >= 90 ? 5 : 0)));
+  const text = next > bpm ? 'Das sitzt. Probier es etwas schneller.'
+    : next < bpm ? 'Etwas langsamer wird es sicherer.'
+    : 'Bleib bei diesem Tempo, bis es sicher sitzt.';
+  return { bpm: next, text };
+}
+
+const CAL_NOTES = 16, CAL_BPM = 80;
+function calibrationResult(session) {
+  const devs = [...session.hits].filter(([k]) => k < CAL_NOTES).map(([, d]) => d);
+  if (devs.length < 12) return { error: `Nur ${devs.length} von ${CAL_NOTES} Vierteln erkannt. Bitte wiederholen.` };
+  if (stdev(devs) > 40) return { error: 'Die Anschläge waren zu ungleichmäßig. Bitte wiederholen.' };
+  return { offsetMs: Math.round(median(devs)) };
+}
+/* CORE-END */
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- Einstellungen ----------
+const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, input: 'all', view: 'serie', offsets: {} };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('taktgenau') || '{}')); } catch {}
+const save = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
+const say = text => { $('message').textContent = text; };
+
+// ---------- Audio und gemeinsame Zeitbasis ----------
+let ctx = null, master = null, clicks = null;
+const clock = { samples: [], native: false, offset: 0 };
+
+function makeClick(freq, gain) {
+  const len = Math.round(ctx.sampleRate * 0.04), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const t = i / ctx.sampleRate;
+    d[i] = gain * Math.cos(2 * Math.PI * freq * t) * Math.min(1, i / 12) * Math.exp(-t * 130);
+  }
+  return buf;
+}
+
+function nativeSample() {
+  const ts = ctx.getOutputTimestamp?.();
+  if (!ts || !(ts.contextTime > 0) || !(ts.performanceTime > 0)) return null;
+  const off = ts.performanceTime / 1000 - ts.contextTime;
+  return Math.abs(performance.now() / 1000 - off - ctx.currentTime) < 1 ? off : null;
+}
+const fallbackSample = () => performance.now() / 1000 - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0);
+
+// Median glättet das Messrauschen, das Fenster folgt der Drift zwischen Audio- und Systemuhr.
+function sampleClock() {
+  const s = clock.native ? nativeSample() : fallbackSample();
+  if (s === null) return;
+  clock.samples.push(s);
+  if (clock.samples.length > 200) clock.samples.shift();
+  clock.offset = median(clock.samples);
+}
+const toAudio = perfMs => perfMs / 1000 - clock.offset; // Systemzeit -> hörbare Audiozeit
+
+async function prepareAudio() {
+  if (!ctx) {
+    ctx = new AudioContext({ latencyHint: 'interactive' });
+    clicks = { accent: makeClick(1760, 0.9), beat: makeClick(1175, 0.7), sub: makeClick(880, 0.25) };
+  }
+  await ctx.resume();
+  clock.samples = [];
+  let ok = 0;
+  for (let i = 0; i < 15; i++) {
+    await new Promise(r => setTimeout(r, 20));
+    if (nativeSample() !== null) ok++;
+  }
+  clock.native = ok >= 5;
+  for (let i = 0; i < 8; i++) { sampleClock(); await new Promise(r => setTimeout(r, 10)); }
+}
+
+function playClick(buffer, t) {
+  if (t < ctx.currentTime) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer; src.connect(master); src.start(t);
+}
+
+// ---------- Ablauf ----------
+let run = null;      // laufende Übung
+let shown = null;    // ausgewertete Session
+let bestShown = 0;
+let starting = false, wakeLock = null;
+
+function show(view) {
+  document.body.dataset.view = view;
+  for (const id of ['setup', 'play', 'review']) $(id).hidden = id !== view;
+  readColors();
+  scrollTo(0, 0);
+}
+
+async function start(mode) {
+  if (run || starting) return;
+  starting = true;
+  try {
+    if (!midi) await connectMidi();
+    const hasInput = midi && midi.inputs.size > 0;
+    if (mode === 'cal' && !hasInput) return say('Zum Kalibrieren wird ein MIDI-Eingang benötigt.');
+    await prepareAudio();
+    const cal = mode === 'cal';
+    const bpm = cal ? CAL_BPM : settings.bpm, n = cal ? 1 : settings.n, beat = 60 / bpm;
+    master = ctx.createGain();
+    master.gain.value = settings.volume;
+    master.connect(ctx.destination);
+    const t0 = ctx.currentTime + 0.25;
+    const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset() });
+    run = { mode, beat, t0, session, nextBeat: 0, sub: !cal && settings.sub && n > 1,
+      recent: [], progress: cal ? null : new Progress(session, settings.tol) };
+    run.timer = setInterval(tick, 25);
+    tick();
+    say('');
+    $('playTitle').textContent = cal ? 'Kalibrieren' : `${unitName(n)}, ${bpm} BPM`;
+    $('hint').textContent = cal ? `Spiele ${CAL_NOTES} Viertel genau auf den Klick`
+      : hasInput ? '' : 'Kein MIDI-Eingang, nur Metronom';
+    run.takt = !cal && settings.view === 'takt';
+    $('play').classList.toggle('takt', run.takt);
+    $('taktBox').hidden = $('playInfo').hidden = !run.takt;
+    $('streakBox').hidden = $('meter').hidden = run.takt;
+    $('bars').hidden = cal || run.takt;
+    $('playInfo').textContent = '';
+    for (const e of $('bars').children) { e.className = ''; e.firstChild.style.height = 0; }
+    show('play');
+    $('play').focus();
+    navigator.wakeLock?.request('screen').then(w => { if (run) wakeLock = w; else w.release(); }).catch(() => {});
+    requestAnimationFrame(frame);
+  } catch (e) {
+    say('Start nicht möglich: ' + e.message);
+  } finally { starting = false; }
+}
+
+function tick() {
+  sampleClock();
+  const s = run.session;
+  for (;;) {
+    const b = run.nextBeat, t = run.t0 + b * run.beat;
+    if (t > ctx.currentTime + 0.3) break;
+    if (run.mode === 'cal' && b >= BEATS + CAL_NOTES) break;
+    playClick(b % BEATS === 0 ? clicks.accent : clicks.beat, t);
+    if (run.sub && b >= BEATS) for (let i = 1; i < s.n; i++) playClick(clicks.sub, t + i * s.step);
+    run.nextBeat++;
+  }
+  if (run.mode === 'cal' && toAudio(performance.now()) > s.time(CAL_NOTES) + 0.2) stop();
+}
+
+function stop() {
+  if (!run) return;
+  const { mode, session, timer, progress } = run;
+  const finished = toAudio(performance.now()) > session.time(CAL_NOTES);
+  clearInterval(timer);
+  master.disconnect();
+  run = null;
+  wakeLock?.release().catch(() => {}); wakeLock = null;
+  if (mode === 'cal') {
+    show('setup');
+    if (!finished) return say('Kalibrierung abgebrochen.');
+    const r = calibrationResult(session);
+    if (r.error) return say(r.error);
+    setOffset(r.offsetMs);
+    return say(`Kalibriert: ${r.offsetMs} ms Versatz werden ab jetzt ausgeglichen.`);
+  }
+  if (session.first === null) {
+    show('setup');
+    return say('Keine Anschläge aufgezeichnet.');
+  }
+  shown = session;
+  bestShown = progress.best;
+  show('review');
+  renderReview();
+  $('verdict').focus();
+}
+
+// ---------- MIDI ----------
+let midi = null, lampTimer = 0;
+
+async function connectMidi() {
+  if (!navigator.requestMIDIAccess) {
+    $('midiState').textContent = 'Nicht unterstützt. Nutze Chrome oder Edge.';
+    return;
+  }
+  try {
+    midi = await navigator.requestMIDIAccess({ sysex: false });
+    midi.onstatechange = refreshInputs;
+    refreshInputs();
+  } catch {
+    $('midiState').textContent = 'Zugriff nicht erlaubt';
+  }
+}
+
+function refreshInputs() {
+  const list = [...midi.inputs.values()], sel = $('input');
+  sel.replaceChildren(new Option('Alle Eingänge', 'all'), ...list.map(i => new Option(i.name || 'Unbenannt', i.id)));
+  const found = settings.input === 'all' || list.some(i => i.id === settings.input);
+  sel.value = found ? settings.input : 'all';
+  sel.hidden = !list.length;
+  $('connect').hidden = true;
+  $('midiState').textContent = list.length ? '' : 'Kein Gerät gefunden';
+  if (run && !list.length) $('hint').textContent = 'MIDI-Gerät getrennt';
+  for (const i of list) i.onmidimessage = onMidi;
+  showOffset();
+}
+
+function onMidi(e) {
+  const [status, , velocity] = e.data;
+  if ((status & 0xf0) !== 0x90 || !velocity) return;
+  const sel = $('input').value;
+  if (sel !== 'all' && e.target.id !== sel) return;
+  $('lamp').classList.add('on');
+  clearTimeout(lampTimer);
+  lampTimer = setTimeout(() => $('lamp').classList.remove('on'), 120);
+  if (!run) return;
+  const r = run.session.add(toAudio(e.timeStamp || performance.now()));
+  if (!r) return;
+  run.progress?.hit(r);
+  run.recent.push({ dev: r.dev, at: performance.now() });
+  if (run.recent.length > 12) run.recent.shift();
+}
+
+// Der Versatz gilt je Eingang, weil jedes Gerät eine eigene Latenz hat.
+const offsetKey = () => $('input').selectedOptions[0]?.text || 'Alle Eingänge';
+const getOffset = () => settings.offsets[offsetKey()] ?? 0;
+function setOffset(ms) { settings.offsets[offsetKey()] = ms; save(); showOffset(); }
+function showOffset() { $('offset').value = getOffset(); }
+
+// ---------- Darstellung ----------
+let colors = {};
+function readColors() {
+  const cs = getComputedStyle(document.body);
+  for (const c of ['surface', 'ink', 'ink2', 'line', 'line2', 'band', 'in', 'out']) colors[c] = cs.getPropertyValue('--' + c).trim();
+}
+
+function prep(canvas) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.font = '13px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
+  g.textBaseline = 'middle';
+  return { g, w, h };
+}
+const line = (g, x1, y1, x2, y2, color, width = 1) => {
+  g.strokeStyle = color; g.lineWidth = width;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+};
+const niceStep = max => [1, 2, 5, 10, 20, 25, 50, 100].find(s => max / s <= 3.2) || 200;
+
+function yAxis(g, w, left, top, bottom, max) {
+  const mid = (top + bottom) / 2, y = d => mid + d / max * (bottom - top) / 2;
+  const st = niceStep(max);
+  g.textAlign = 'right';
+  for (let v = -Math.floor(max / st) * st; v <= max; v += st) {
+    line(g, left, y(v), w, y(v), v === 0 ? colors.line2 : colors.line, v === 0 ? 1.5 : 1);
+    g.fillStyle = colors.ink2;
+    g.fillText(Math.abs(v), left - 8, y(v));
+  }
+  g.save();
+  g.fillStyle = colors.ink2; g.textAlign = 'center';
+  for (const [text, yy] of [['zu früh', (top + mid) / 2], ['zu spät', (mid + bottom) / 2]]) {
+    g.save(); g.translate(9, yy); g.rotate(-Math.PI / 2); g.fillText(text, 0, 0); g.restore();
+  }
+  g.restore();
+  return y;
+}
+
+const scaleMax = (s, tol) => Math.min(s.step * 500, Math.max(60, tol * 1.5));
+
+// Live-Skala: links zu früh, rechts zu spät, ältere Anschläge verblassen.
+function drawMeter() {
+  const { g, w, h } = prep($('meter'));
+  const cal = run.mode === 'cal', tol = cal ? 0 : run.progress.tol;
+  const max = cal ? 200 : scaleMax(run.session, tol);
+  const cx = w / 2, half = w / 2 - 12, top = 4, bottom = h - 26, mid = (top + bottom) / 2;
+  g.fillStyle = colors.surface; g.beginPath(); g.roundRect(0, top, w, bottom - top, 6); g.fill();
+  const bw = tol / max * half;
+  g.fillStyle = colors.band; g.fillRect(cx - bw, top, 2 * bw, bottom - top);
+  line(g, cx, top, cx, bottom, colors.line2, 2);
+  g.font = '16px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
+  g.fillStyle = colors.ink2;
+  g.textAlign = 'left'; g.fillText('zu früh', 2, h - 10);
+  g.textAlign = 'right'; g.fillText('zu spät', w - 2, h - 10);
+  g.textAlign = 'center'; g.fillText('genau', cx, h - 10);
+  const t = performance.now(), n = run.recent.length;
+  run.recent.forEach((p, i) => {
+    const newest = i === n - 1, age = (t - p.at) / 4000;
+    const alpha = Math.min(1 - age, newest ? 1 : 0.6 * (i + 1) / n);
+    if (alpha <= 0) return;
+    const x = cx + Math.max(-1, Math.min(1, p.dev / max)) * half;
+    const hh = (bottom - top) * (newest ? 0.42 : 0.26), inside = cal || Math.abs(p.dev) <= tol;
+    g.globalAlpha = alpha;
+    g.beginPath(); g.roundRect(x - 5, mid - hh, 10, 2 * hh, 5);
+    if (inside) { g.fillStyle = colors.in; g.fill(); }
+    else { g.strokeStyle = colors.out; g.lineWidth = 3; g.stroke(); }
+    g.globalAlpha = 1;
+  });
+}
+
+// Ein Takt in vier Zeilen: Ziele mit Toleranzfeld und die tatsächlichen Anschläge im echten Zeitmaßstab.
+function drawTakt(now) {
+  const { g, w, h } = prep($('takt'));
+  const s = run.session, n = s.n, tol = run.progress.tol, barSteps = BEATS * n;
+  const head = locateTime(s, now), bar = Math.max(0, head.bar), base = bar * barSteps;
+  const left = 30, gap = 8, rowH = (h - 3 * gap) / BEATS, px = (w - left) / n;
+  const X = x => left + (x + 0.5) * px, Y = row => row * (rowH + gap);
+  const tw = tol / 1000 / s.step * px, r = Math.max(4, Math.min(9, px * 0.16, rowH * 0.2));
+
+  g.font = '18px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
+  g.textAlign = 'left';
+  for (let row = 0; row < BEATS; row++) {
+    const active = head.k >= 0 && head.row === row;
+    g.fillStyle = colors.surface; g.beginPath(); g.roundRect(left, Y(row), w - left, rowH, 6); g.fill();
+    g.fillStyle = active ? colors.ink : colors.ink2;
+    g.fillText(row + 1, 4, Y(row) + rowH / 2);
+  }
+
+  const dot = (k, dev, alpha) => {
+    const p = locate(s, k, dev), y = Y(p.row) + rowH / 2, inside = Math.abs(dev) <= tol;
+    g.globalAlpha = alpha;
+    g.beginPath(); g.arc(X(p.x), y, inside ? r : r - 1, 0, 7);
+    if (inside) { g.fillStyle = colors.in; g.fill(); }
+    else { g.strokeStyle = colors.out; g.lineWidth = 3; g.stroke(); }
+    g.globalAlpha = 1;
+  };
+  const cross = (e, alpha) => {
+    const p = locate(s, e.k, e.dev), x = X(p.x), y = Y(p.row) + rowH / 2, q = r * 0.7;
+    g.globalAlpha = alpha;
+    line(g, x - q, y - q, x + q, y + q, colors.ink2, 2);
+    line(g, x + q, y - q, x - q, y + q, colors.ink2, 2);
+    g.globalAlpha = 1;
+  };
+
+  for (let i = 0; i < barSteps; i++) {
+    const k = base + i, p = locate(s, k), top = Y(p.row) + rowH * 0.12, hh = rowH * 0.76;
+    const hit = s.hits.get(k), missed = hit === undefined && now > s.time(k + 0.5) + 0.05;
+    g.globalAlpha = missed ? 0.35 : 1;
+    g.fillStyle = colors.band; g.beginPath(); g.roundRect(X(p.x) - tw, top, 2 * tw, hh, 3); g.fill();
+    line(g, X(p.x), top, X(p.x), top + hh, colors.line2, 2);
+    g.globalAlpha = 1;
+    // Der vorige Takt bleibt blass stehen, bis die laufende Position das Ziel erreicht.
+    const old = s.hits.get(k - barSteps);
+    if (hit === undefined && head.k < k && old !== undefined) dot(k, old, 0.35);
+    if (hit !== undefined) dot(k, hit, 1);
+  }
+  for (const e of s.extras) {
+    if (e.k >= base && e.k < base + barSteps) cross(e, 1);
+    else if (e.k >= base - barSteps && e.k < base && head.k < e.k + barSteps) cross({ k: e.k + barSteps, dev: e.dev }, 0.35);
+  }
+
+  if (head.k >= 0) line(g, X(head.x), Y(head.row), X(head.x), Y(head.row) + rowH, colors.ink, 2);
+  const beat = Math.floor((now - run.t0) / run.beat);
+  if (beat < BEATS && !s.hits.size) {
+    g.fillStyle = colors.ink; g.textAlign = 'center';
+    g.font = `600 ${Math.min(200, h * 0.5)}px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif`;
+    g.fillText(Math.max(1, beat + 1), left + (w - left) / 2, h / 2);
+  }
+  const { streak } = run.progress;
+  setText('playInfo', now < s.start && !s.hits.size ? 'Einzähler' : `Takt ${bar + 1}, Serie ${streak}`);
+}
+
+let points = []; // für die Abfrage per Maus
+function drawTimeline() {
+  const { g, w, h } = prep($('timeline'));
+  const left = 48, top = 12, bottom = h - 24, pw = w - left;
+  const s = shown, tol = s.tolerance(settings.tol), max = scaleMax(s, tol);
+  const mid = (top + bottom) / 2, bh = tol / max * (bottom - top) / 2;
+  g.fillStyle = colors.band; g.fillRect(left, mid - bh, pw, 2 * bh);
+  const y = yAxis(g, w, left, top, bottom, max);
+  points = [];
+  const from = s.time(s.first) - s.step, to = s.time(s.last) + s.step;
+  const x = t => left + (t - from) / (to - from) * pw;
+  const k0 = Math.max(0, Math.ceil((from - s.start) / s.step)), k1 = Math.floor((to - s.start) / s.step);
+  const px = pw * s.step / (to - from), barSteps = BEATS * s.n;
+
+  g.save(); g.beginPath(); g.rect(left, 0, pw, h); g.clip();
+  g.textAlign = 'center';
+  const labelEvery = Math.max(1, Math.ceil(34 / (px * barSteps)));
+  for (let k = k0; k <= k1; k++) {
+    const isBar = k % barSteps === 0, isBeat = k % s.n === 0;
+    if (!(isBar && px * barSteps > 5) && !(isBeat && px * s.n > 9) && px <= 7) continue;
+    line(g, x(s.time(k)), top, x(s.time(k)), bottom, isBeat ? colors.line2 : colors.line, isBar ? 2 : 1);
+    g.fillStyle = colors.ink2;
+    if (px * s.n > 26) { if (isBeat) g.fillText((k / s.n) % BEATS + 1, x(s.time(k)), h - 10); }
+    else if (isBar && (k / barSteps) % labelEvery === 0) g.fillText('T' + (k / barSteps + 1), x(s.time(k)), h - 10);
+  }
+
+  const r = Math.max(2.5, Math.min(5, px * 0.38));
+  const clampY = d => y(Math.max(-max, Math.min(max, d)));
+  for (let k = s.first; k <= s.last; k++) {
+    const d = s.hits.get(k), xx = x(s.time(k));
+    if (d === undefined) {
+      g.strokeStyle = colors.ink2; g.lineWidth = 1.5;
+      g.strokeRect(xx - r * 0.8, mid - r * 0.8, r * 1.6, r * 1.6);
+      points.push({ x: xx, k, text: 'ausgelassen' });
+      continue;
+    }
+    const inside = Math.abs(d) <= tol;
+    g.beginPath(); g.arc(xx, clampY(d), inside ? r : r - 0.5, 0, 7);
+    g.fillStyle = inside ? colors.in : colors.surface; g.fill();
+    if (!inside) { g.strokeStyle = colors.out; g.lineWidth = 2; g.stroke(); }
+    points.push({ x: xx, k, text: fmtDev(d) });
+  }
+  for (const e of s.extras) {
+    if (e.k < k0 || e.k > k1) continue;
+    const xx = x(s.time(e.k) + e.dev / 1000), yy = clampY(e.dev), q = r * 0.8;
+    line(g, xx - q, yy - q, xx + q, yy + q, colors.ink2, 2);
+    line(g, xx + q, yy - q, xx - q, yy + q, colors.ink2, 2);
+  }
+  g.restore();
+}
+
+function drawProfile(st) {
+  const { g, w, h } = prep($('profile'));
+  const left = 48, top = 30, bottom = h - 24;
+  const prof = st.profile, cnt = prof.length;
+  let max = 20;
+  for (const p of prof) if (p) max = Math.max(max, (Math.abs(p.mean) + p.sd) * 1.1);
+  const y = yAxis(g, w, left, top, bottom, max), zero = y(0);
+  const col = (w - left) / cnt, bw = Math.min(24, col * 0.5);
+  g.textAlign = 'center';
+  prof.forEach((p, i) => {
+    const cx = left + col * (i + 0.5);
+    g.fillStyle = colors.ink2; g.fillText(i + 1, cx, h - 10);
+    if (!p) return;
+    const yy = y(p.mean), up = p.mean < 0, hh = Math.abs(yy - zero);
+    const rad = Math.min(4, hh);
+    g.fillStyle = Math.abs(p.mean) <= st.tol ? colors.in : colors.out;
+    g.beginPath();
+    g.roundRect(cx - bw / 2, Math.min(yy, zero), bw, hh, up ? [rad, rad, 0, 0] : [0, 0, rad, rad]);
+    g.fill();
+    if (p.count > 1) line(g, cx + bw / 2 + 5, y(p.mean - p.sd), cx + bw / 2 + 5, y(p.mean + p.sd), colors.ink2, 2);
+    g.fillStyle = colors.ink;
+    g.fillText(Math.round(Math.abs(p.mean)), cx, 12);
+  });
+}
+
+function setKpi(id, value, unit = '') {
+  const small = document.createElement('small');
+  small.textContent = unit ? ' ' + unit : '';
+  $(id).replaceChildren(String(value), small);
+}
+
+let nextBpm = 0;
+function renderReview() {
+  const st = shown.stats(settings.tol), m = Math.round(Math.abs(st.mean));
+  $('reviewTitle').textContent = `${unitName(shown.n)}, ${shown.bpm} BPM`;
+  $('verdict').textContent = summarize(st);
+  $('kRate').textContent = Math.round(st.rate * 100) + ' %';
+  // Bei schnellen Noten wird die Toleranz auf ein Viertel des Rasterschritts begrenzt.
+  $('kRateLabel').textContent = `Treffer (± ${Math.round(st.tol)} ms)`;
+  $('kBest').textContent = bestShown;
+  setKpi('kMean', m, m === 0 ? 'ms' : `ms zu ${st.mean < 0 ? 'früh' : 'spät'}`);
+  setKpi('kSd', '± ' + Math.round(st.sd), 'ms');
+  setKpi('kMiss', st.missed, `von ${st.expected}`);
+  setKpi('kExtra', st.extra);
+  const sug = suggestTempo(st, shown.bpm);
+  nextBpm = sug.bpm;
+  $('suggestion').textContent = sug.text;
+  $('nextTempo').hidden = nextBpm === shown.bpm;
+  $('nextTempo').textContent = `Mit ${nextBpm} BPM`;
+  $('again').classList.toggle('primary', nextBpm === shown.bpm);
+  $('readout').textContent = '';
+  $('profileTitle').textContent = shown.n === 1 ? 'Profil pro Schlag' : 'Profil pro Position im Schlag';
+  drawTimeline();
+  drawProfile(st);
+}
+
+const setText = (id, text) => { if ($(id).textContent !== String(text)) $(id).textContent = text; };
+
+function drawBars(p, now) {
+  const cur = Math.max(0, Math.min(p.bars.length, Math.floor((now - p.s.start) / (p.barSteps * p.s.step) + 0.5 / p.barSteps)));
+  const page = Math.floor(cur / 8) * 8;
+  [...$('bars').children].forEach((el, i) => {
+    const b = page + i, bar = p.bars[b] || (b <= cur ? p.bar(b) : null);
+    el.firstChild.style.height = (bar ? bar.fraction * 100 : 0) + '%';
+    el.classList.toggle('now', b === cur && now >= p.s.start);
+    el.classList.toggle('clean', !!p.bars[b]?.clean);
+  });
+}
+
+function frame() {
+  if (!run) return;
+  const now = toAudio(performance.now()), p = run.progress;
+  const beat = Math.floor((now - run.t0) / run.beat);
+  document.querySelectorAll('#beats i').forEach((e, i) => e.classList.toggle('on', beat >= 0 && beat % BEATS === i));
+  if (p) {
+    const hint = p.advance(now);
+    if (hint !== null && midi?.inputs.size) $('hint').textContent = hint;
+    if (!run.takt) drawBars(p, now);
+  }
+  if (run.takt) { drawTakt(now); requestAnimationFrame(frame); return; }
+  if (beat < BEATS && !run.session.hits.size) {
+    setText('big', Math.max(1, beat + 1)); setText('bigLabel', 'Einzähler'); setText('best', '');
+  } else if (p) {
+    setText('big', p.streak); setText('bigLabel', 'Treffer in Folge');
+    setText('best', p.best ? `Beste Serie ${p.best}` : '');
+  } else {
+    setText('big', Math.min(CAL_NOTES, run.session.hits.size)); setText('bigLabel', `von ${CAL_NOTES}`); setText('best', '');
+  }
+  drawMeter();
+  requestAnimationFrame(frame);
+}
+
+// ---------- Bedienung ----------
+const unitName = n => UNITS.find(u => u.n === n).name;
+for (let i = 0; i < 8; i++) {
+  const el = document.createElement('div');
+  el.append(document.createElement('i'));
+  $('bars').append(el);
+}
+for (const u of UNITS) {
+  const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span'), b = document.createElement('b');
+  input.type = 'radio'; input.name = 'unit'; input.value = u.n; input.checked = u.n === settings.n;
+  input.setAttribute('aria-label', u.name);
+  b.textContent = u.n; span.append(b, u.name); label.append(input, span);
+  input.onchange = () => { settings.n = u.n; save(); };
+  $('units').append(label);
+}
+function setBpm(v) {
+  settings.bpm = Math.max(30, Math.min(240, Math.round(v) || settings.bpm));
+  $('bpm').value = $('bpmRange').value = settings.bpm;
+  save();
+}
+$('bpm').onchange = e => setBpm(+e.target.value);
+$('bpmRange').oninput = e => setBpm(+e.target.value);
+
+let taps = [];
+$('tap').onpointerdown = e => {
+  if (e.button) return;
+  if (taps.length && e.timeStamp - taps.at(-1) > 2200) taps = [];
+  taps.push(e.timeStamp);
+  taps = taps.slice(-6);
+  if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (taps.at(-1) - taps[0]));
+};
+
+$('tol').value = settings.tol;
+$('tol').onchange = e => { settings.tol = +e.target.value; save(); };
+$('view').value = settings.view;
+$('view').onchange = e => { settings.view = e.target.value; save(); };
+$('volume').value = settings.volume;
+$('volume').oninput = e => { settings.volume = +e.target.value; save(); };
+$('sub').checked = settings.sub;
+$('sub').onchange = e => { settings.sub = e.target.checked; save(); };
+$('offset').onchange = e => setOffset(Math.max(-500, Math.min(500, Math.round(+e.target.value) || 0)));
+$('input').onchange = e => { settings.input = e.target.value; save(); showOffset(); };
+$('connect').onclick = connectMidi;
+$('start').onclick = $('again').onclick = () => start('play');
+$('nextTempo').onclick = () => { setBpm(nextBpm); start('play'); };
+$('toSetup').onclick = () => { show('setup'); $('start').focus(); };
+$('stop').onclick = stop;
+$('calibrate').onclick = () => start('cal');
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat || e.target.closest?.('input, select, button')) return;
+  e.preventDefault();
+  run ? stop() : start('play');
+});
+
+$('timeline').onpointermove = e => {
+  if (!points.length) return;
+  const px = e.offsetX;
+  const p = points.reduce((a, b) => Math.abs(b.x - px) < Math.abs(a.x - px) ? b : a);
+  const n = shown.n, beat = Math.floor(p.k / n);
+  $('readout').textContent = `Takt ${Math.floor(beat / BEATS) + 1}, Schlag ${beat % BEATS + 1}${n > 1 ? `, Note ${p.k % n + 1}` : ''}: ${p.text}`;
+};
+$('timeline').onpointerleave = () => { $('readout').textContent = ''; };
+
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+addEventListener('resize', redraw);
+function redraw() {
+  readColors();
+  if (!$('review').hidden) { const st = shown.stats(settings.tol); drawTimeline(); drawProfile(st); }
+}
+readColors();
+$('bpm').value = $('bpmRange').value = settings.bpm;
+showOffset();
+navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }).catch(() => {});
+</script>
+</body>
+</html>
