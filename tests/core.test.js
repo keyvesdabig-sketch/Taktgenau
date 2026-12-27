@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, placeName, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, placeName, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -27,7 +27,7 @@ test('exaktes Spiel ergibt null Abweichung in allen Einheiten und Tempi', () => 
 test('Vorzeichen und Betrag: früh negativ, spät positiv', () => {
   const early = make(); play(early, 16, () => -12); near(early.stats(20).mean, -12);
   const late = make(); play(late, 16, () => 25); near(late.stats(20).mean, 25);
-  assert.equal(late.stats(20).rate, 0);
+  assert.equal(late.stats(20).rate, 1); // gleichmäßig, die Lage zählt getrennt
 });
 
 test('Streuung ist die Stichproben-Standardabweichung', () => {
@@ -152,7 +152,7 @@ test('Tempo-Leiter steigt nur bei 90 % und genau nach vier Takten', () => {
   assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [4, 85], [8, 90], [12, 95]]);
   assert.deepEqual(s.segs.map(x => x.k), [0, 64, 128, 192]);
   assert.equal(l.top, 90);
-  const held = climb(64 * 3, (k, bpm) => bpm === 85 ? 40 : 0).l;
+  const held = climb(64 * 3, (k, bpm) => bpm === 85 ? (k % 2 ? 40 : -40) : 0).l;
   assert.deepEqual(held.stages.map(x => x.bpm), [80, 85, 85, 85]); assert.equal(held.top, 80);
   assert.deepEqual(held.byTempo().map(x => [x.bpm, x.rate, x.tries]), [[80, 1, 1], [85, 0, 2]]);
   assert.equal(climb(64, k => k < 4 ? null : 0).l.stages[1].bpm, 85); // 44 von 48
@@ -173,7 +173,7 @@ test('Tempo-Leiter: Zusatznoten zählen gegen die Stufe', () => {
 
 test('Tempo-Leiter schlägt einen passenden Beginn vor', () => {
   assert.equal(climb(64 * 5, () => 0).l.suggest().bpm, 90); // geschafft bis 100
-  assert.equal(climb(64, () => 60).l.suggest().bpm, 70);
+  assert.equal(climb(64, k => k % 2 ? 60 : -60).l.suggest().bpm, 70);
   assert.equal(climb(10, () => 0).l.suggest().bpm, 80);
 });
 
@@ -249,8 +249,8 @@ test('Takte: Anteil, sauber und Hinweise', () => {
   near(p.bars[2].fraction, 15 / 16);
   assert.deepEqual(hints, ['Sauberer Takt', '2 saubere Takte in Folge', '']);
   assert.deepEqual(live(make(), 16, () => -15).hints, ['Sauberer Takt']);
-  assert.deepEqual(live(make(), 16, () => -25).hints, ['Etwas ruhiger, du treibst']);
-  assert.deepEqual(live(make(), 16, () => 25).hints, ['Bleib dran, du schleppst']);
+  assert.deepEqual(live(make(), 16, () => -35).hints, ['Gleichmäßig, aber zu früh']);
+  assert.deepEqual(live(make(), 16, k => 15 + (k % 2 ? 25 : -25)).hints, ['Bleib dran, du schleppst']);
 });
 
 test('Neue beste Serie wird einmal gemeldet', () => {
@@ -282,9 +282,9 @@ test('Punkte: Perfekt, Gut, Faktor und Meldung beim Stufenwechsel', () => {
   assert.deepEqual(at(7, 0), { label: 'Perfekt', points: 200, factor: 2, up: true });
   assert.equal(at(8, 0).up, false);
   const score = p.score;
-  assert.deepEqual(at(9, -30), { label: 'Früh', points: 0, factor: 1, up: false });
+  assert.deepEqual(at(9, -30), { label: 'Vorgezogen', points: 0, factor: 1, up: false });
   assert.equal(at(9, 50).label, 'Zusätzlich');
-  assert.equal(at(10, 30).label, 'Spät');
+  assert.equal(at(10, 30).label, 'Verzögert');
   assert.equal(p.score, score);
   assert.equal(at(11, 0).points, 100);
 });
@@ -345,11 +345,11 @@ test('Klaviatur zeigt alle Töne und holt andere Oktaven herein', () => {
 
 test('Zusammenfassung der Aufgabe', () => {
   const base = { n: 4, bpm: 80, bars: 8, ladder: false, inc: 5, exercise: null };
-  assert.equal(describeTask({ ...base, exercise: buildExercise('scale', 'G', 'right') }),
-    'Tonleiter G-Dur, rechte Hand, Sechzehntel, 80 BPM, 8 Takte, rund 24 Sekunden');
-  assert.equal(describeTask({ ...base, bars: 0, ladder: true }), 'Sechzehntel, ab 80 BPM, +5 je geschaffter Stufe, bis Stopp');
-  assert.equal(describeTask({ ...base, bars: 0 }), 'Sechzehntel, 80 BPM, bis Stopp');
-  assert.match(describeTask({ ...base, bars: 16, bpm: 40 }), /rund 1,5 Minuten$/);
+  assert.deepEqual(describeTask({ ...base, exercise: buildExercise('scale', 'G', 'right') }),
+    ['Tonleiter G-Dur, rechte Hand, Sechzehntel, 80 BPM', '8 Takte, rund 24 Sekunden']);
+  assert.deepEqual(describeTask({ ...base, bars: 0, ladder: true }), ['Sechzehntel, ab 80 BPM', '+5 je geschaffter Stufe, bis Stopp']);
+  assert.deepEqual(describeTask({ ...base, bars: 0 }), ['Sechzehntel, 80 BPM', 'bis Stopp']);
+  assert.match(describeTask({ ...base, bars: 16, bpm: 40 })[1], /rund 1,5 Minuten$/);
 });
 
 test('Gespielte Töne in der Tonart schreiben', () => {
@@ -362,4 +362,134 @@ test('Gespielte Töne in der Tonart schreiben', () => {
     for (const q of buildExercise('scale', key, 'right').notes) assert.deepEqual(spell(q.midi, key), { staff: q.staff, sign: '' });
     for (let m = 36; m < 96; m++) assert.ok(Number.isInteger(spell(m, key).staff) && spell(m, key).staff >= 21);
   }
+});
+
+// ---------- Künstliche Aufnahmen für die Mikrofonmessung ----------
+const RATE = 48000;
+const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;
+const room = (seconds, level, seed) => { const r = random(seed); return Float32Array.from({ length: seconds * RATE }, () => level * r()); };
+const template = clickWave(RATE, 1760, 0.9);
+const withClick = (ms, seed, { gain = 0.1, noise = 0.005, echo = 0 } = {}) => {
+  const x = room(0.58, noise, seed), at = Math.round(ms * RATE / 1000);
+  template.forEach((v, i) => { x[at + i] += gain * v; if (echo) x[at + 480 + i] += echo * v; });
+  return x;
+};
+const withThud = (ms, seed, { gain = 0.1, noise = 0.002, hum = 0 } = {}) => {
+  const x = room(0.28, noise, seed), r = random(seed + 99), at = Math.round(ms * RATE / 1000);
+  for (let i = 0; at + i < x.length; i++) x[at + i] += gain * r() * Math.exp(-i / RATE * 60) * Math.min(1, i / 48);
+  return x.map((v, i) => v + hum * Math.sin(2 * Math.PI * 50 * i / RATE));
+};
+
+test('Mikrofon: Klick wird trotz Rauschen, Echo und Phasendrehung gefunden', () => {
+  for (const ms of [3, 87.5, 312]) for (const o of [{}, { echo: 0.05 }, { gain: -0.1 }, { gain: 0.01 }])
+    near(findClick(withClick(ms, 7, o), template) / RATE * 1000, ms, 0.3);
+});
+
+test('Mikrofon: unhörbare Klicks ergeben kein Ergebnis', () => {
+  near(clickDelay([1, 2, 3, 4, 5, 6, 7, 8].map(s => withClick(120, s)), template, RATE).mean, 120, 0.3);
+  assert.equal(clickDelay([1, 2, 3, 4, 5, 6, 7, 8].map(s => room(0.58, 0.01, s * 1000 + 5)), template, RATE), null);
+  near(clickDelay([1, 2, 3, 4, 5, 6, 7, 8].map(s => s < 3 ? room(0.58, 0.01, s * 1000 + 5) : withClick(120, s)), template, RATE).mean, 120, 0.3);
+});
+
+test('Mikrofon: Beginn des Anschlags, auch mit Brummen, und Stille', () => {
+  for (const ms of [40, 160, 240]) for (const o of [{}, { hum: 0.1 }, { gain: 0.03 }])
+    near(findOnset(withThud(ms, 3, o), RATE) / RATE * 1000, ms, 2);
+  assert.equal(findOnset(room(0.28, 0.01, 5), RATE), null);
+  assert.equal(findOnset(new Float32Array(RATE * 0.28), RATE), null);
+});
+
+test('Mikrofon: Versatz aus Klick und Tasten, Ausreißer und Fehler', () => {
+  const strikes = [-88, -87, -89, -88, -87, -89, -88, -88, -40, -88];
+  const r = micResult(120, 121, strikes);
+  assert.equal(r.offsetMs, 33); near(r.click, 120.5); near(r.key, -88); assert.equal(r.used, 9); near(r.keySd, Math.sqrt(4 / 8));
+  near(r.click + r.key, r.offsetMs, 0.501); // gerundet
+  assert.match(micResult(120, 130, strikes).error, /verschoben/);
+  assert.match(micResult(120, 120, strikes.map((v, i) => v + (i % 2 ? 40 : -40))).error, /nicht eindeutig/);
+});
+
+// Schläge zu den Zeiten at (ms) im laufenden Ton, in Blöcken wie vom Browser
+const listen = (at, { seconds = 3, noise = 0.001, hum = 0, gain = () => 0.1, decay = 60, sens = 0.5 } = {}) => {
+  const x = room(seconds, noise, 11), r = random(77), d = new StrikeDetector(RATE), out = [];
+  at.forEach((ms, j) => { for (let i = 0, a = Math.round(ms * RATE / 1000); i < RATE * 0.3 && a + i < x.length; i++) x[a + i] += gain(j) * r() * Math.exp(-i / RATE * decay) * Math.min(1, i / 48); });
+  for (let i = 0; i < x.length; i++) x[i] += hum * Math.sin(2 * Math.PI * 50 * i / RATE);
+  for (let i = 0; i + 128 <= x.length; i += 128) out.push(...d.push(5000 + i, x.subarray(i, i + 128), strikeLevel(sens)));
+  return out.map(f => (f - 5000) / RATE * 1000);
+};
+const same = (got, want) => { assert.equal(got.length, want.length, got.join(' ')); got.forEach((v, i) => near(v, want[i], 2.5)); };
+
+test('Mikrofon als Eingabe: Schläge genau erkannt, auch dicht, leise und mit Brummen', () => {
+  const even = (step, n) => Array.from({ length: n }, (_, i) => 300 + i * step);
+  same(listen(even(250, 10)), even(250, 10));
+  same(listen(even(83.3, 30)), even(83.3, 30)); // Sechzehntel bei 180 BPM
+  same(listen(even(250, 10), { hum: 0.1 }), even(250, 10));
+  same(listen(even(250, 10), { gain: j => j % 2 ? 0.03 : 0.2 }), even(250, 10));
+  same(listen(even(400, 6), { decay: 20 }), even(400, 6)); // lang nachklingend
+  same(listen([]), []);
+});
+
+test('Mikrofon als Eingabe: Empfindlichkeit blendet leise Geräusche aus', () => {
+  const at = [500, 1000, 1500], quiet = { gain: () => 0.01 };
+  same(listen(at, { ...quiet, sens: 0.9 }), at);
+  same(listen(at, { ...quiet, sens: 0.2 }), []);
+});
+
+test('Mikrofon als Eingabe: Klick im Einzähler von Mitspielen unterscheiden', () => {
+  assert.equal(isLeak([80, 81, 80]), false);
+  assert.equal(isLeak([80, 81, 80, 82]), true);
+  assert.equal(isLeak([-10, 5, 12, -3]), false);
+});
+
+test('Späte Zustellung: Die Serie reißt erst nach dem Versatz der Eingabe', () => {
+  for (const [offsetMs, kept] of [[0, 0], [150, 1]]) {
+    const s = make({ offsetMs }), p = new Progress(s, 20);
+    p.hit(s.add(s.time(0) + offsetMs / 1000));
+    p.advance(s.time(1.5) + 0.1);
+    assert.equal(p.streak, kept);
+  }
+});
+
+test('Prüfrunde: stumme Takte und Urteil über die Kalibrierung', () => {
+  assert.deepEqual([-1, 0, 3, 4, 7, 8, 12, 31].map(silentBeat), [false, false, false, true, true, false, true, true]);
+  const rows = (d, jitter = 1, n = 16) => Array.from({ length: n }, (_, i) => ({ heard: -55 + 6 * Math.sin(i), prog: -55 + 6 * Math.sin(i) + d + (i % 2 ? jitter : -jitter) }));
+  const ok = compareTakes(rows(2), 12);
+  assert.equal(ok.verdict, 'ok'); near(ok.diff, 2); near(ok.prog - ok.heard, 2);
+  // Programm meldet 40 ms zu viel Vorlauf: Der Versatz ist 40 ms zu groß.
+  const off = compareTakes(rows(-40), 12);
+  assert.equal(off.verdict, 'off'); assert.equal(off.offsetMs, -28);
+  assert.equal(compareTakes(rows(0, 15), 12).verdict, 'unsteady');
+  assert.equal(compareTakes(rows(0, 1, 5), 12).verdict, 'few');
+});
+
+test('Getrennte Wertung: gleichmäßiges Spiel neben dem Klick', () => {
+  const s = make({ n: 1, bpm: 60 }); play(s, 32, k => -50 + noise(k, 8));
+  const st = s.stats(20);
+  assert.equal(st.rate, 1); near(st.mean, -50, 2);
+  assert.match(summarize(st), /^Gleichmäßig, aber (49|50|51) ms vor dem Klick\.$/);
+  // Punkte ja, Perfekt nur nah am Klick
+  const p = new Progress(s, 20), r = p.hit({ k: 20, dev: s.hits.get(20) });
+  assert.equal(r.label, 'Gut');
+  assert.deepEqual([4, -10, 11, -30, 31].map(placeName), ['auf dem Klick', 'auf dem Klick', 'etwas spät', 'etwas früh', 'deutlich spät']);
+});
+
+test('Getrennte Wertung: ungleichmäßiges Spiel auf dem Klick bleibt schwach', () => {
+  const s = make({ n: 1, bpm: 60 }); play(s, 32, k => k % 2 ? 40 : -40);
+  assert.ok(s.stats(20).rate < 0.2);
+  assert.match(summarize(s.stats(20)), /^Noch ungleichmäßig, aber im Mittel auf dem Klick/);
+});
+
+test('Lage: Ausrutscher verschieben sie kaum, einer Verlagerung folgt sie, Doppelanschläge richten sich nach ihr', () => {
+  const s = make({ n: 1, bpm: 60 }); play(s, 40, k => k === 10 ? 150 : k < 20 ? -50 : -20);
+  near(s.center(11), -50); near(s.center(39), -20); near(s.center(0), -50);
+  assert.equal(s.good(10, 20), false); assert.equal(s.good(11, 20), true);
+  const d = make({ n: 1, bpm: 60 }); play(d, 8, () => -50);
+  d.add(d.time(8) - 0.05); d.add(d.time(8) - 0.01);
+  near(d.hits.get(8), -50);
+  const fast = make({ n: 8, bpm: 240 }); play(fast, 32, () => -14);
+  near(fast.place(), -31.25 * 0.35);
+});
+
+test('Tempo-Leiter steigt auch bei gleichmäßigem Spiel vor dem Klick', () => {
+  const s = make({ n: 1, bpm: 60 }), l = new Ladder(s, 20, 5);
+  play(s, 12, () => -50);
+  assert.equal(l.advance(s.time(12)).passed, true);
 });

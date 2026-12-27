@@ -41,6 +41,7 @@ button, select, input[type=number] {
 }
 button { cursor: pointer; }
 button:hover { border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
 button.primary { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--in); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
@@ -48,35 +49,66 @@ input[type=range] { accent-color: var(--in); min-width: 0; }
 .panel { background: var(--surface); border-radius: 6px; padding: 16px 18px; min-width: 0; }
 canvas { display: block; width: 100%; }
 
-/* Einrichten */
+/* Übung wählen und Einstellungen */
 #setup { max-width: 900px; margin: 0 auto; }
-#units { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 24px; }
-#units label { position: relative; cursor: pointer; }
-#units input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
-#units span {
-  display: block; text-align: center; padding: 12px 2px; border-radius: 4px;
-  border: 1px solid var(--line2); background: var(--surface); font-size: 14px; white-space: nowrap;
+#prefs { max-width: 640px; margin: 0 auto; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; }
+.top h1 { margin-right: auto; }
+#device { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 15px; }
+.field { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 10px; margin: 12px 0; }
+.field > .name { color: var(--ink2); font-size: 15px; }
+.field > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 36px; }
+.field > .seg { gap: 6px; }
+.field select { padding: 4px 6px; }
+.field input[type=range] { flex: 1; }
+.check:has(input:disabled) { opacity: .45; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label, #units label { position: relative; cursor: pointer; }
+.seg input, #units input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
+.seg span, #units span {
+  display: block; text-align: center; border-radius: 4px;
+  border: 1px solid var(--line2); background: var(--surface); white-space: nowrap;
 }
+.seg span { padding: 6px 14px; }
+.seg input:checked + span, #units input:checked + span { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.seg input:focus-visible + span, #units input:focus-visible + span { outline: 2px solid var(--in); outline-offset: 2px; }
+.field > #units { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+#units span { padding: 10px 2px; font-size: 14px; }
 #units svg { display: block; width: 78px; max-width: 100%; margin: 0 auto 4px; }
-#units input:checked + span { background: var(--ink); color: var(--page); border-color: var(--ink); }
-#units input:focus-visible + span { outline: 2px solid var(--in); outline-offset: 2px; }
-.tempo { display: flex; align-items: center; gap: 14px; margin: 24px 0; }
-#bpm { width: 128px; font-size: 48px; font-weight: 600; padding: 0 6px; text-align: right; }
-#bpmRange { flex: 1; }
-#task { margin-bottom: 16px; }
-#taskText { font-size: 18px; }
+.field > .tempo { flex-wrap: nowrap; gap: 14px; }
+#bpm { width: 112px; font-size: 40px; font-weight: 600; padding: 0 6px; text-align: right; }
+.group + .group { border-top: 1px solid var(--line); }
+.group { padding: 4px 0; }
+.muted { color: var(--ink2); }
+/* Vorschau: immer helles Notenblatt, der Startknopf schließt unten an. */
+#task {
+  color-scheme: light; --ink: #14201e; --ink2: #55625f; --line2: #8f9b97;
+  background: #faf8f2; color: var(--ink); border: 2px solid #0f6fb0; border-radius: 10px;
+  margin: 14px 0; overflow: hidden; box-shadow: 0 6px 22px rgb(0 0 0 / .18);
+}
+#sheet { padding: 14px 18px 16px; }
+.taskHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 20px; }
+#taskText { font-size: 20px; font-weight: 600; }
+#taskLength { color: var(--ink2); }
 #staff { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; margin-top: 6px; }
 #staff svg { display: block; margin: 0 auto; }
 #staff .finger { font-weight: 600; }
 #taskKeys { height: 84px; margin-top: 8px; }
-#start { width: 100%; font-size: 24px; min-height: 68px; }
+#start { display: block; width: 100%; font-size: 24px; min-height: 68px; background: #0f6fb0; color: #fff; border: 0; border-radius: 0; }
+#start:hover { background: #0c5c93; }
+#start:focus-visible { outline-color: #fff; outline-offset: -6px; }
 #message { min-height: 24px; margin: 14px 0; }
-.prefs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 40px; font-size: 15px; }
-.prefs > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 36px; }
-.prefs select { padding: 4px 6px; }
-.prefs .name { width: 84px; color: var(--ink2); }
-.prefs input[type=range] { flex: 1; }
-#input { flex: 1; min-width: 0; }
+#prefs .panel { margin-bottom: 14px; }
+#prefs .panel .field:last-child { margin-bottom: 0; }
+#offsetText { min-width: 64px; }
+#midiState:empty { display: none; }
+#sens { min-width: 140px; }
+#heard { color: var(--ink2); }
+#sourceNote { color: var(--ink2); font-size: 14px; }
+#play { touch-action: none; user-select: none; }
+#manual summary { cursor: pointer; color: var(--ink2); }
+#manual p { color: var(--ink2); font-size: 14px; margin: 6px 0; }
+#input { max-width: 100%; }
 #offset { width: 84px; }
 #lamp { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line2); }
 #lamp.on { background: var(--in); border-color: var(--in); }
@@ -131,6 +163,17 @@ canvas { display: block; width: 100%; }
 #calBig { font-size: 96px; font-weight: 600; line-height: 1.1; }
 #calBig small { font-size: 28px; font-weight: 400; color: var(--ink2); }
 #calText { font-size: 20px; margin: 8px 0 24px; }
+#checkText { font-size: 18px; margin: 8px 0 14px; max-width: 44em; }
+#checkActions { margin-bottom: 20px; }
+#wave { height: 200px; margin: 8px 0; }
+#waveValues { margin-left: auto; }
+#checkTable { width: 100%; border-collapse: collapse; margin-top: 8px; }
+#checkTable th, #checkTable td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+#checkTable th { color: var(--ink2); font-size: 14px; }
+#checkTable th:first-child, #checkTable td:first-child { text-align: left; }
+#checkTable + p { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+#calDetails { margin-top: 24px; }
+#calDetails p { color: var(--ink2); font-size: 14px; margin-top: 10px; }
 
 /* Auswertung */
 #verdict { font-size: 30px; line-height: 1.25; max-width: 30em; margin: 12px 0 20px; text-wrap: balance; }
@@ -165,9 +208,11 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
 
 @media (max-width: 760px) {
   main { padding: 14px; }
-  #units { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
-  .tempo { margin: 16px 0; }
-  .prefs, .lower { grid-template-columns: 1fr; }
+  .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .field > #units { grid-template-columns: repeat(4, 1fr); }
+  .field > .tempo { gap: 8px; }
+  .seg span { padding: 6px 10px; }
+  .lower { grid-template-columns: 1fr; }
   #play { min-height: calc(100vh - 28px); }
   #playTitle { font-size: 15px; }
   #beats { gap: 8px; }
@@ -194,66 +239,103 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
 <body data-view="setup">
 <main>
   <section id="setup">
-    <h1>Taktgenau</h1>
-    <div id="units" role="radiogroup" aria-label="Rhythmische Einheit"></div>
-    <div class="tempo">
-      <input id="bpm" type="number" min="30" max="240" step="1" aria-label="Tempo in BPM">
-      <span id="bpmLabel">BPM</span>
-      <input id="bpmRange" type="range" min="30" max="240" step="1" aria-label="Tempo">
-      <button id="tap" type="button">Tap</button>
+    <div class="top">
+      <h1>Taktgenau</h1>
+      <div id="device"><span id="lamp" aria-hidden="true"></span><span id="deviceName">Kein Keyboard</span></div>
+      <button id="connect" type="button">Keyboard verbinden</button>
+      <button id="toPrefs" type="button">Einstellungen</button>
     </div>
-    <div class="panel" id="task">
-      <p id="taskText"></p>
-      <div id="staff"></div>
-      <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
+    <div class="group">
+      <div class="field"><span class="name">Instrument</span><div class="seg" id="instrument" role="radiogroup" aria-label="Instrument"></div></div>
+      <div class="field" id="pianoRow">
+        <label class="name" for="exercise">Übung</label>
+        <div>
+          <select id="exercise"></select>
+          <select id="key" aria-label="Tonart"></select>
+          <select id="hand" aria-label="Hand"><option value="right">rechte Hand</option><option value="left">linke Hand</option></select>
+          <span id="pianoNote">Braucht ein MIDI-Keyboard.</span>
+        </div>
+      </div>
+      <div class="field"><span class="name">Notenwert</span><div id="units" role="radiogroup" aria-label="Notenwert"></div></div>
     </div>
-    <button id="start" class="primary" type="button">Start</button>
+    <div class="group">
+      <div class="field">
+        <label class="name" for="bpm">Tempo</label>
+        <div class="tempo">
+          <input id="bpm" type="number" min="30" max="240" step="1">
+          <span id="bpmLabel">BPM</span>
+          <input id="bpmRange" type="range" min="30" max="240" step="1" aria-label="Tempo">
+          <button id="tap" type="button">Tap</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="name">Tempoänderung</span>
+        <div>
+          <div class="seg"><label><input id="ladder" type="checkbox" aria-label="Tempo steigern"><span>steigend</span></label></div>
+          <select id="inc" aria-label="Tempo-Schritt"><option value="2">+2 BPM</option><option value="5">+5 BPM</option><option value="10">+10 BPM</option></select>
+          <span id="ladderNote" class="muted"></span>
+        </div>
+      </div>
+      <div class="field" id="lengthRow"><span class="name">Länge</span><div class="seg" id="length" role="radiogroup" aria-label="Länge"></div></div>
+    </div>
+    <div class="group">
+      <div class="field" id="modeRow"><span class="name">Modus</span><div class="seg" id="mode" role="radiogroup" aria-label="Modus"></div></div>
+      <div class="field"><span class="name">Klick</span><div><label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label></div></div>
+    </div>
+    <div id="task">
+      <div id="sheet">
+        <div class="taskHead"><p id="taskText"></p><p id="taskLength"></p></div>
+        <div id="staff"></div>
+        <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
+      </div>
+      <button id="start" type="button">Start</button>
+    </div>
     <p id="message" role="status"></p>
-    <div class="panel prefs">
-      <div>
-        <label class="name" for="exercise">Töne</label>
-        <select id="exercise"><option value="">Beliebige Tasten</option></select>
-        <select id="key" aria-label="Tonart"></select>
-        <select id="hand" aria-label="Hand"><option value="right">rechts</option><option value="left">links</option></select>
+  </section>
+
+  <section id="prefs" hidden>
+    <div class="top">
+      <h1 id="prefsTitle" tabindex="-1">Einstellungen</h1>
+      <button id="prefsDone" class="primary" type="button">Fertig</button>
+    </div>
+    <p id="prefsMessage" role="status"></p>
+    <div class="panel">
+      <h2>Eingabe</h2>
+      <div class="field"><span class="name">Gerät</span><div class="seg" id="source" role="radiogroup" aria-label="Eingabe"></div></div>
+      <div class="field"><span></span><p id="sourceNote"></p></div>
+      <div class="field" id="sensRow">
+        <label class="name" for="sens">Empfindlich</label>
+        <div><input id="sens" type="range" min="0" max="1" step="0.01" aria-label="Empfindlichkeit des Mikrofons"><button id="tryMic" type="button">Testen</button><span id="heard" role="status"></span></div>
       </div>
-      <div>
-        <label class="name" for="view">Ansicht</label>
-        <select id="view"><option value="serie">Serie</option><option value="takt">Laufzeile</option></select>
+      <div class="field" id="midiRow">
+        <label class="name" for="input">Eingang</label>
+        <div><span id="midiState">Nicht verbunden</span><select id="input" hidden></select><button id="connect2" type="button">Verbinden</button></div>
       </div>
-      <div>
-        <label class="name" for="roundBars">Runde</label>
-        <select id="roundBars"><option value="8">8 Takte</option><option value="16">16 Takte</option><option value="0">Endlos</option><option value="ladder">Tempo-Leiter</option></select>
-        <select id="inc" aria-label="Tempo-Schritt"><option value="2">+2 BPM</option><option value="5">+5 BPM</option><option value="10">+10 BPM</option></select>
+      <div class="field">
+        <span class="name">Kalibrierung</span>
+        <div>
+          <span id="offsetText"></span>
+          <button id="calibrate" type="button"></button>
+          <button id="checkRound" type="button">Prüfen</button>
+        </div>
       </div>
-      <div>
-        <span class="name">MIDI</span>
-        <span id="lamp" aria-hidden="true"></span>
-        <span id="midiState">Nicht verbunden</span>
-        <select id="input" aria-label="MIDI-Eingang" hidden></select>
-        <button id="connect" type="button">Verbinden</button>
+      <div class="field">
+        <span></span>
+        <details id="manual">
+          <summary>Von Hand ändern</summary>
+          <p>So viele Millisekunden zieht das Programm von jedem Anschlag ab.</p>
+          <label>Versatz <input id="offset" type="number" step="1" min="-500" max="500"> ms</label>
+        </details>
       </div>
-      <div>
-        <label class="name" for="tol">Toleranz</label>
-        <select id="tol">
-          <option value="10">± 10 ms</option><option value="15">± 15 ms</option>
-          <option value="20">± 20 ms</option><option value="30">± 30 ms</option>
-          <option value="50">± 50 ms</option>
-        </select>
-      </div>
-      <div>
-        <label class="name" for="offset">Versatz</label>
-        <input id="offset" type="number" step="1" min="-500" max="500"> ms
-        <button id="calibrate" type="button">Kalibrieren</button>
-      </div>
-      <div>
-        <label class="name" for="volume">Klick</label>
-        <input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Lautstärke des Klicks">
-        <label><input id="sub" type="checkbox"> mit Unterteilung</label>
-      </div>
-      <div>
-        <span class="name">Belohnung</span>
-        <label><input id="tones" type="checkbox"> Töne in der Laufzeile</label>
-      </div>
+    </div>
+    <div class="panel">
+      <h2>Klang</h2>
+      <div class="field"><label class="name" for="volume">Klick</label><div><input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Lautstärke des Klicks"></div></div>
+      <div class="field"><span class="name">Belohnung</span><div><label><input id="tones" type="checkbox"> Töne bei Punktejagd und Klavier</label></div></div>
+    </div>
+    <div class="panel">
+      <h2>Wertung</h2>
+      <div class="field"><span class="name">Toleranz</span><div class="seg" id="tol" role="radiogroup" aria-label="Toleranz"></div></div>
     </div>
   </section>
 
@@ -273,7 +355,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <b id="hudStreak"></b><b id="hudFactor"></b><b id="hudScore"></b>
       <div id="recordBox"><div id="recordTrack"><i></i></div><span id="recordText"></span></div>
     </div>
-    <div id="laneBox"><canvas id="lane" role="img" aria-label="Laufzeile: Ziele kommen von rechts, deine Anschläge erscheinen an der Jetzt-Linie"></canvas></div>
+    <div id="laneBox"><canvas id="lane" role="img" aria-label="Notenzeile: Ziele kommen von rechts, deine Anschläge erscheinen an der Jetzt-Linie"></canvas></div>
     <canvas id="meter" role="img" aria-label="Letzte Anschläge: links zu früh, rechts zu spät"></canvas>
     <p id="hint"></p>
     <div id="bars" aria-hidden="true"></div>
@@ -282,11 +364,42 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   <section id="cal" hidden>
     <h1 id="calTitle" tabindex="-1"></h1>
     <div id="calBig"></div>
-    <p id="calText"></p>
-    <div class="actions">
-      <button id="calAccept" type="button">Übernehmen</button>
-      <button id="calAgain" type="button"></button>
-      <button id="calSkip" type="button"></button>
+    <p id="calText" role="status"></p>
+    <div class="actions" id="calActions"></div>
+    <div class="panel" id="calDetails" hidden>
+      <h2>Teilwerte</h2>
+      <dl id="calList"></dl>
+      <p id="calNote">Klick und Tasten ergeben zusammen den Versatz. Beide enthalten die Latenz des Mikrofons, einmal mit Plus und einmal mit Minus. Zwischen zwei Messungen dürfen sie sich deshalb gegenläufig verschieben. ± ist die Streuung der einzelnen Klicks und Anschläge.</p>
+    </div>
+  </section>
+
+  <section id="check" hidden>
+    <h1 id="checkTitle" tabindex="-1"></h1>
+    <p id="checkText"></p>
+    <div class="actions" id="checkActions"></div>
+    <div class="panel">
+      <div class="panelHead"><h2 id="waveTitle"></h2><span id="waveValues"></span></div>
+      <canvas id="wave" role="img" aria-label="Aufnahme rund um den Klick"></canvas>
+      <div class="legend">
+        <span><svg><path d="M6 0V12" stroke="var(--ink)" stroke-width="2"/></svg>Klick</span>
+        <span><svg><path d="M6 0V12" stroke="var(--in)" stroke-width="3"/></svg>Anschlag laut Programm</span>
+        <span><svg><path d="M6 0V12" stroke="var(--out)" stroke-width="2" stroke-dasharray="3 2"/></svg>Anschlag laut Aufnahme</span>
+      </div>
+      <div class="actions">
+        <button id="wavePrev" type="button">Zurück</button>
+        <button id="waveNext" type="button">Weiter</button>
+        <button id="wavePlay" type="button">Anhören</button>
+        <button id="waveSlow" type="button">Viermal langsamer</button>
+        <button id="waveAll" type="button">Ganze Runde anhören</button>
+      </div>
+    </div>
+    <div class="lower">
+      <div class="panel"><h2>Vergleich</h2><dl id="checkList"></dl></div>
+      <div class="panel">
+        <h2>Anschläge ohne Klick</h2>
+        <table id="checkTable"><thead><tr><th>Stelle</th><th>Programm</th><th>Aufnahme</th><th>Unterschied</th></tr></thead><tbody></tbody></table>
+        <p>In ms, Minus heißt zu früh.</p>
+      </div>
     </div>
   </section>
 
@@ -298,13 +411,14 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div id="ladderTile"><b id="kTop"></b><span id="kTopLabel"></span></div>
       <div id="scoreTile"><b id="kScore"></b><span id="kScoreLabel"></span></div>
       <div><b id="kRate"></b><span id="kRateLabel"></span></div>
+      <div><b id="kPlace"></b><span id="kPlaceLabel"></span></div>
       <div><b id="kBest"></b><span>beste Serie</span></div>
       <div class="next">
         <p id="suggestion"></p>
         <div class="actions">
           <button id="nextTempo" class="primary" type="button"></button>
           <button id="again" type="button">Nochmal</button>
-          <button id="toSetup" type="button">Einstellungen</button>
+          <button id="toSetup" type="button">Übung ändern</button>
         </div>
       </div>
     </div>
@@ -312,10 +426,11 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div class="panelHead"><h2>Zeitachse</h2><span id="readout"></span></div>
       <canvas id="timeline" role="img" aria-label="Abweichung jedes Anschlags in Millisekunden"></canvas>
       <div class="legend">
-        <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>in der Toleranz</span>
+        <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>gleichmäßig</span>
         <span><svg><circle cx="6" cy="6" r="4" fill="none" stroke="var(--out)" stroke-width="2"/></svg><span id="outLabel"></span></span>
         <span><svg><rect x="2" y="2" width="8" height="8" fill="none" stroke="var(--ink2)" stroke-width="1.5"/></svg>ausgelassen</span>
         <span><svg><path d="M2 2L10 10M10 2L2 10" stroke="var(--ink2)" stroke-width="2"/></svg>zusätzlich</span>
+        <span><svg><path d="M0 6H12" stroke="var(--in)" stroke-width="2" stroke-dasharray="4 3"/></svg>deine Lage, Band: Toleranz</span>
       </div>
     </div>
     <div class="lower">
@@ -368,6 +483,14 @@ const median = a => {
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
 };
 
+// Gewertet wird die Gleichmäßigkeit: Abstand zur eigenen Lage, dem Median der letzten Anschläge.
+// Wie weit diese Lage vom Klick entfernt ist, wird getrennt davon gemeldet.
+const PLACE_WINDOW = 16, PLACE_ON = 10, PLACE_FAR = 30;
+function placeName(ms) {
+  const r = Math.round(Math.abs(ms));
+  return r <= PLACE_ON ? 'auf dem Klick' : `${r <= PLACE_FAR ? 'etwas' : 'deutlich'} ${ms < 0 ? 'früh' : 'spät'}`;
+}
+
 // Zeiten in Sekunden, Abweichungen in ms. Negativ = zu früh.
 class Session {
   constructor({ bpm, n, start, offsetMs = 0, bars = 0, pattern = null }) {
@@ -379,6 +502,9 @@ class Session {
     this.hits = new Map();   // Rasterindex -> Abweichung
     this.wrong = new Map();  // Rasterindex -> gespielter falscher Ton
     this.extras = [];        // { k, dev }
+    this.order = [];         // Rasterindizes in der Reihenfolge der Anschläge
+    this.centers = new Map(); // Rasterindex -> eigene Lage vor diesem Anschlag
+    this.warm = Math.min(8, BEATS * n); // so viele Anschläge bestimmen die erste Lage
     this.first = null; this.last = null;
     this.groupStart = -Infinity;
   }
@@ -390,11 +516,21 @@ class Session {
     if (bpm !== this.segs.at(-1).bpm) this.segs.push({ k, t: this.time(k), bpm, step: 60 / bpm / this.n });
   }
   tolerance(tolMs, k = 0) { return Math.min(tolMs, this.seg(k).step * 250); }
+  // So lange (s) kann ein Anschlag nach seinem Rasterpunkt noch eintreffen: Zustellung plus Latenz der Eingabe.
+  get late() { return 0.05 + Math.max(0, this.offsetMs) / 1000; }
   target(k) { return this.pattern?.[k % this.pattern.length]; }
-  // Treffer: rechtzeitig und, falls Töne vorgegeben sind, die richtige Taste.
+  // Median der letzten Anschläge außer k. Begrenzt, weil die Zuordnung zum Raster sonst nicht mehr eindeutig ist.
+  place(k) {
+    const last = this.order.slice(-PLACE_WINDOW).filter(i => i !== k).map(i => this.hits.get(i));
+    return last.length ? this.clampPlace(median(last)) : 0;
+  }
+  clampPlace(ms) { const max = this.segs.at(-1).step * 350; return Math.max(-max, Math.min(max, ms)); }
+  // Die ersten Anschläge werden an ihrem gemeinsamen Median gemessen.
+  center(k) { return this.centers.get(k) ?? this.clampPlace(median(this.order.slice(0, this.warm).map(i => this.hits.get(i)))); }
+  even(k, tolMs) { return Math.abs(this.hits.get(k) - this.center(k)) <= this.tolerance(tolMs, k); }
+  // Treffer: gleichmäßig und, falls Töne vorgegeben sind, die richtige Taste.
   good(k, tolMs) {
-    const d = this.hits.get(k);
-    return d !== undefined && !this.wrong.has(k) && Math.abs(d) <= this.tolerance(tolMs, k);
+    return this.hits.has(k) && !this.wrong.has(k) && this.even(k, tolMs);
   }
 
   add(rawTime, note) {
@@ -403,10 +539,14 @@ class Session {
     this.groupStart = t;
     if (k < 0 || k >= this.limit) return null; // Einzähler oder nach Rundenende
     const dev = (t - this.time(k)) * 1000;
-    const old = this.hits.get(k);
-    if (old === undefined || Math.abs(dev) < Math.abs(old)) {
+    const old = this.hits.get(k), place = this.place(k);
+    if (old === undefined || Math.abs(dev - place) < Math.abs(old - place)) {
       if (old !== undefined) this.extras.push({ k, dev: old, note: this.wrong.get(k) });
       this.hits.set(k, dev);
+      if (old === undefined) {
+        this.order.push(k);
+        if (this.order.length > this.warm) this.centers.set(k, place);
+      }
       this.first ??= k;
       this.last = k;
       const r = { k, dev, extra: false, replaced: old !== undefined };
@@ -432,17 +572,18 @@ class Session {
     const expected = this.last - this.first + 1;
     const groups = Array.from({ length: this.positions }, () => []);
     const fingers = this.pattern ? Array.from({ length: 5 }, () => []) : [];
-    let good = 0;
+    let good = 0, even = 0;
     for (const [k, d] of this.hits) {
       groups[k % this.positions].push(d);
       if (this.pattern && !this.wrong.has(k)) fingers[this.target(k).finger - 1].push(d);
       if (this.good(k, tolMs)) good++;
+      if (this.even(k, tolMs)) even++;
     }
     const sd = stdev(devs), profile = gs => gs.map(g => g.length ? { mean: mean(g), sd: stdev(g), count: g.length } : null);
     return {
       count: devs.length, expected, tol, tolMin: Math.min(tol, this.tolerance(tolMs, end.k)), mean: mean(devs), sd,
       missed: expected - devs.length, extra: this.extras.length, wrong: this.wrong.size,
-      rate: good / expected,
+      rate: good / expected, even: even / devs.length,
       // Gleichverteilte Anschläge ergäben 0,29 Rasterschritte Streuung.
       unreliable: devs.length >= 8 && sd > Math.min(this.step, end.step) * 1000 * 0.22,
       profile: profile(groups), fingers: profile(fingers),
@@ -499,9 +640,10 @@ const fmtDev = d => {
 function summarize(st) {
   if (!st) return 'Keine Anschläge aufgezeichnet.';
   if (st.unreliable) return 'Die Anschläge streuen so stark, dass sie sich dem Raster nicht sicher zuordnen lassen. Wähle ein langsameres Tempo oder kalibriere neu.';
-  const parts = [Math.abs(st.mean) < 3
-    ? 'Du spielst im Mittel auf dem Klick.'
-    : `Du ${st.mean < 0 ? 'treibst' : 'schleppst'}: im Mittel ${fmtDev(st.mean)}.`];
+  const off = Math.round(Math.abs(st.mean)), on = off <= PLACE_ON, steady = st.even >= 0.7;
+  const parts = [(st.even >= 0.85 ? 'Gleichmäßig' : steady ? 'Meist gleichmäßig' : 'Noch ungleichmäßig')
+    + (on === steady ? ' und ' : ', aber ') + (steady ? '' : 'im Mittel ')
+    + (on ? 'auf dem Klick.' : `${off} ms ${st.mean < 0 ? 'vor' : 'hinter'} dem Klick.`)];
   const byFinger = st.fingers?.length > 0, groups = byFinger ? st.fingers : st.profile;
   let worst = null;
   if (groups.length > 1) groups.forEach((p, i) => {
@@ -547,15 +689,13 @@ function foldKey(midi, near, { lo, hi }) {
   return m < lo ? m + 12 : m > hi ? m - 12 : m;
 }
 
+// Liefert, was gespielt wird, und wie lange.
 function describeTask({ n, bpm, bars, ladder, inc, exercise }) {
-  const parts = [exercise?.task, UNITS.find(u => u.n === n).name];
-  if (ladder) parts.push(`ab ${bpm} BPM`, `+${inc} je geschaffter Stufe`, 'bis Stopp');
-  else if (!bars) parts.push(`${bpm} BPM`, 'bis Stopp');
-  else {
-    const s = bars * BEATS * 60 / bpm;
-    parts.push(`${bpm} BPM`, `${bars} Takte`, s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`);
-  }
-  return parts.filter(Boolean).join(', ');
+  const what = [exercise?.task, UNITS.find(u => u.n === n).name, ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
+  if (ladder) return [what, `+${inc} je geschaffter Stufe, bis Stopp`];
+  if (!bars) return [what, 'bis Stopp'];
+  const s = bars * BEATS * 60 / bpm;
+  return [what, `${bars} Takte, ` + (s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`)];
 }
 
 const factorFor = streak => streak >= 32 ? 4 : streak >= 16 ? 3 : streak >= 8 ? 2 : 1;
@@ -588,7 +728,8 @@ class Progress {
   hit(r) {
     if (this.lastK !== null && r.k > this.lastK + 1) this.breakStreak();
     this.lastK = Math.max(this.lastK ?? 0, r.k);
-    const miss = r.extra || r.replaced ? 'Zusätzlich' : r.wrong ? 'Falscher Ton' : Math.abs(r.dev) > this.tol ? (r.dev < 0 ? 'Früh' : 'Spät') : null;
+    const diff = r.dev - this.s.center(r.k); // Abstand zur eigenen Lage
+    const miss = r.extra || r.replaced ? 'Zusätzlich' : r.wrong ? 'Falscher Ton' : Math.abs(diff) > this.tol ? (diff < 0 ? 'Vorgezogen' : 'Verzögert') : null;
     if (miss) {
       this.breakStreak();
       return { label: miss, points: 0, factor: 1, up: false };
@@ -599,7 +740,8 @@ class Progress {
       this.best = this.streak;
       if (this.toBeat >= 8 && this.streak === this.toBeat + 1) this.record = true;
     }
-    const perfect = Math.abs(r.dev) <= this.tol / 2, factor = factorFor(this.streak);
+    const perfect = Math.max(Math.abs(diff), Math.abs(r.dev)) <= this.tol / 2, // gleichmäßig und auf dem Klick
+      factor = factorFor(this.streak);
     const points = (perfect ? 100 : 50) * factor;
     this.score += points;
     return { label: perfect ? 'Perfekt' : 'Gut', points, factor, up: factor > before };
@@ -620,7 +762,7 @@ class Progress {
 
   // Gibt den Hinweis zum gerade beendeten Takt zurück, sonst null.
   advance(now) {
-    const { s } = this, late = 0.05; // Spielraum für die Zustellung der MIDI-Nachricht
+    const { s } = this, { late } = s;
     if (this.streak && now > s.time(this.lastK + 1.5) + late) this.breakStreak();
     let hint = null;
     while (now > s.time((this.bars.length + 1) * this.barSteps - 0.5) + late) {
@@ -635,6 +777,7 @@ class Progress {
 
   hint(bar, before) {
     if (this.record) return 'Neue beste Serie';
+    if (bar.clean && Math.abs(bar.mean) > PLACE_FAR) return `Gleichmäßig, aber zu ${bar.mean < 0 ? 'früh' : 'spät'}`;
     if (this.cleanRun > 1) return `${this.cleanRun} saubere Takte in Folge`;
     if (bar.clean) return 'Sauberer Takt';
     if (bar.played >= this.barSteps / 2 && Math.abs(bar.mean) > this.tol / 2)
@@ -682,7 +825,7 @@ class Ladder {
       this.stages.push({ bar: stage.bar + STAGE_BARS, bpm: stage.next });
       return null;
     }
-    if (stage.next || now <= s.time((stage.bar + STAGE_SCORED) * barSteps - 0.5) + 0.05) return null;
+    if (stage.next || now <= s.time((stage.bar + STAGE_SCORED) * barSteps - 0.5) + s.late) return null;
     const { good, total } = this.count();
     stage.rate = good / total;
     stage.passed = good >= STAGE_RATE * total - 1e-9;
@@ -736,6 +879,117 @@ class Calibration {
     } else if (full) this.phase = 'error';
   }
 }
+
+// ---------- Messung per Mikrofon ----------
+// Klick und Taste stehen in derselben Aufnahme, deshalb hebt sich die Latenz des Mikrofons auf.
+const MIC_CLICKS = 8, MIC_CHECK = 4, MIC_KEYS = 10, MIC_MAX = 25, MIC_GAP = 350;
+
+function clickWave(rate, freq, gain) {
+  const d = new Float32Array(Math.round(rate * 0.04));
+  for (let i = 0; i < d.length; i++) d[i] = gain * Math.cos(2 * Math.PI * freq * i / rate) * Math.min(1, i / 12) * Math.exp(-i / rate * 130);
+  return d;
+}
+
+// Stelle, an der die Vorlage am besten auf die Aufnahme passt, erst grob, dann genau.
+function findClick(x, template) {
+  const len = Math.min(template.length, 1000);
+  const match = lag => { let s = 0; for (let i = 0; i < len; i++) s += x[lag + i] * template[i]; return Math.abs(s); };
+  const best = (from, to, step) => {
+    let at = from, top = -1;
+    for (let l = Math.max(0, from); l <= Math.min(to, x.length - len); l += step) { const v = match(l); if (v > top) { top = v; at = l; } }
+    return at;
+  };
+  const rough = best(0, x.length, 4);
+  return best(rough - 4, rough + 4, 1);
+}
+
+// template: eine Vorlage für alle oder je Klick eine.
+// Verzögerung und Streuung in ms über mehrere Klicks. null, wenn sie nicht übereinstimmen, der Klick also nicht zu hören war.
+function clickDelay(slices, template, rate) {
+  const lags = slices.map((x, i) => findClick(x, Array.isArray(template) ? template[i] : template) / rate * 1000), m = median(lags);
+  const kept = lags.filter(l => Math.abs(l - m) <= 4);
+  return kept.length >= Math.ceil(lags.length * 0.7) ? { mean: mean(kept), sd: stdev(kept) } : null;
+}
+
+// Beginn eines Anschlaggeräuschs als Index oder null, wenn es sich nicht vom Grundrauschen abhebt.
+function findOnset(x, rate) {
+  const size = Math.round(rate / 1000), env = [];
+  for (let i = 1; i + size <= x.length; i += size) {
+    let e = 0;
+    for (let j = i; j < i + size; j++) e += (x[j] - x[j - 1]) ** 2; // Differenz dämpft Brummen
+    env.push(Math.sqrt(e / size));
+  }
+  const floor = [...env].sort((a, b) => a - b)[Math.floor(env.length * 0.2)], peak = Math.max(...env);
+  if (!(peak > 5 * floor) || peak < 1e-5) return null;
+  const limit = Math.max(peak * 0.15, floor * 3);
+  let at = env.indexOf(peak);
+  for (let i = at, quiet = 0; i >= 0 && quiet < 4; i--) if (env[i] > limit) { at = i; quiet = 0; } else quiet++;
+  return at * size;
+}
+
+// before, after: Klickverzögerung am Anfang und Ende. strikes: MIDI-Zeit minus Aufnahmezeit je Anschlag, alles in ms.
+function micResult(before, after, strikes) {
+  if (Math.abs(before - after) > 5) return { error: 'Die Tonausgabe hat sich während der Messung verschoben. Bitte wiederholen.' };
+  const e = calEstimate(strikes);
+  if (e.se > 3) return { error: 'Die Anschläge waren nicht eindeutig zu erkennen. Stell das Mikrofon näher heran und schlag kräftiger an.' };
+  const click = (before + after) / 2;
+  return { offsetMs: Math.round(e.mean + click), se: e.se, click, key: e.mean, keySd: e.se * Math.sqrt(e.count), used: e.count };
+}
+
+// ---------- Mikrofon als Eingabe ----------
+const LEAK_CLICKS = 4, STRIKE_GAP = 40; // ms zwischen zwei Schlägen
+const strikeLevel = sens => 0.05 * 10 ** (-2 * sens); // sens von 0 bis 1
+
+// Findet Schläge im laufenden Ton. push() nimmt Blöcke entgegen und liefert den Beginn neuer Schläge als Frame.
+class StrikeDetector {
+  constructor(rate) {
+    this.size = Math.round(rate / 1000); // Fenster von 1 ms
+    this.env = []; this.floor = null; this.last = -Infinity;
+    this.prev = 0; this.sum = 0; this.count = 0;
+  }
+  push(frame, block, level) {
+    const found = [];
+    for (let i = 0; i < block.length; i++) {
+      this.sum += (block[i] - this.prev) ** 2; // Differenz dämpft Brummen
+      this.prev = block[i];
+      if (++this.count < this.size) continue;
+      const at = this.window(Math.sqrt(this.sum / this.size), frame + i + 1 - this.size, level);
+      if (at !== null) found.push(at);
+      this.sum = this.count = 0;
+    }
+    return found;
+  }
+  window(e, frame, level) {
+    const { env, size } = this;
+    // Das Grundrauschen steigt langsam und fällt schnell, damit dichtes Spiel es nicht hochtreibt.
+    this.floor = Math.max(1e-6, this.floor === null ? e : e < this.floor ? this.floor + (e - this.floor) * 0.05 : Math.min(e, this.floor * 1.0005));
+    env.push(e);
+    if (env.length > 12) env.shift();
+    if (env.length < 12 || e < Math.max(level, 5 * this.floor) || e < 3 * mean(env.slice(0, 9)) || frame - this.last < STRIKE_GAP * size) return null;
+    let back = 0;
+    while (back < 5 && env[env.length - 2 - back] > Math.max(3 * this.floor, e * 0.1)) back++;
+    this.last = frame;
+    return frame - back * size;
+  }
+}
+// Im Einzähler treffen nur Klicks so gleichmäßig ein. Dann hört das Mikrofon den Lautsprecher.
+const isLeak = devs => devs.length >= LEAK_CLICKS && Math.max(...devs) - Math.min(...devs) <= 5;
+
+// ---------- Prüfrunde ----------
+// In jedem zweiten Takt schweigt der Klick, damit das Tastengeräusch frei steht.
+const CHECK_BPM = 60, CHECK_BARS = 8;
+const silentBeat = k => k >= 0 && Math.floor(k / BEATS) % 2 === 1;
+
+// rows: { prog, heard } je Anschlag, Abweichung vom Klick in ms laut Programm und laut Aufnahme.
+function compareTakes(rows, offsetMs) {
+  if (rows.length < 6) return { verdict: 'few', count: rows.length };
+  const e = calEstimate(rows.map(r => r.prog - r.heard)), sd = e.se * Math.sqrt(e.count);
+  return {
+    verdict: sd > 8 ? 'unsteady' : Math.abs(e.mean) <= 5 ? 'ok' : 'off',
+    prog: mean(rows.map(r => r.prog)), heard: mean(rows.map(r => r.heard)),
+    diff: e.mean, sd, used: e.count, count: rows.length, offsetMs: Math.round(offsetMs + e.mean),
+  };
+}
 /* CORE-END */
 </script>
 
@@ -743,21 +997,28 @@ class Calibration {
 const $ = id => document.getElementById(id);
 
 // ---------- Einstellungen ----------
-const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, input: 'all', view: 'serie', bars: 8, ladder: false, inc: 5, exercise: '', key: 'C', hand: 'right', tones: true, records: {}, offsets: {} };
+const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, source: 'midi', sens: 0.5, input: 'all', instrument: '', mode: '', bars: 8, ladder: false, inc: 5, exercise: '', key: 'C', hand: 'right', tones: true, records: {}, offsets: {} };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('taktgenau') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
-const say = text => { $('message').textContent = text; };
+const say = text => { $('message').textContent = $('prefsMessage').textContent = text; };
+
+// near: wohin das Mikrofon beim Kalibrieren gehört
+const SOURCES = {
+  midi: { name: 'MIDI-Keyboard', noun: 'dein Keyboard', near: 'an die Tasten', act: 'Schlag eine beliebige Taste an', cal: 'Spiele eine beliebige Taste genau auf den Klick', hint: '', note: 'Auch E-Drums und Pads mit MIDI.' },
+  keys: { name: 'Computertastatur', noun: 'deine Tastatur', near: 'an die Tastatur', act: 'Drück eine beliebige Buchstabentaste', cal: 'Drück eine beliebige Buchstabentaste genau auf den Klick', hint: 'Spiel auf beliebigen Buchstabentasten, Esc stoppt', note: 'Alle Buchstaben, Ziffern und die Leertaste zählen als Anschlag. Esc stoppt.' },
+  mouse: { name: 'Maus', noun: 'deine Maus', near: 'an die Maus', act: 'Drück eine Maustaste', cal: 'Drück eine Maustaste genau auf den Klick', hint: 'Klick irgendwo ins Fenster, Esc stoppt', note: 'Linke und rechte Maustaste zählen, ebenso Tippen auf einem Touchscreen.' },
+  sound: { name: 'Mikrofon', cal: 'Schlag genau auf den Klick', hint: '', note: 'Für Übungspad, Trommel oder Tischplatte. Setz Kopfhörer auf, sonst zählt der Klick als Schlag. Das Mikrofon bleibt nach dem ersten Start an, damit seine Verzögerung gleich bleibt. Gespeichert wird nichts.' },
+};
+if (!SOURCES[settings.source]) settings.source = 'midi';
+const source = () => SOURCES[settings.source];
 
 // ---------- Audio und gemeinsame Zeitbasis ----------
 let ctx = null, master = null, clicks = null;
 const clock = { samples: [], native: false, offset: 0 };
 
 function makeClick(freq, gain) {
-  const len = Math.round(ctx.sampleRate * 0.04), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    const t = i / ctx.sampleRate;
-    d[i] = gain * Math.cos(2 * Math.PI * freq * t) * Math.min(1, i / 12) * Math.exp(-t * 130);
-  }
+  const wave = clickWave(ctx.sampleRate, freq, gain), buf = ctx.createBuffer(1, wave.length, ctx.sampleRate);
+  buf.copyToChannel(wave, 0);
   return buf;
 }
 
@@ -823,47 +1084,57 @@ let shown = null;    // ausgewertete Session
 let bestShown = 0, scoreShown = null, autoStopAt = 0;
 let starting = false, wakeLock = null, skipCal = false;
 let shownLadder = null, topShown = null;
+let home = 'setup';  // wohin Kalibrierung und Prüfrunde zurückführen
 
 function show(view) {
   document.body.dataset.view = view;
-  for (const id of ['setup', 'play', 'cal', 'review']) $(id).hidden = id !== view;
+  stopPlayback();
+  for (const id of ['setup', 'prefs', 'play', 'cal', 'check', 'review']) $(id).hidden = id !== view;
   readColors();
   if (view === 'setup') renderTask();
   scrollTo(0, 0);
 }
 
 async function start(mode) {
-  if (run || starting) return;
+  if (run || starting || mic || !!probe !== (mode === 'check')) return;
   starting = true;
   try {
-    if (!midi) await connectMidi();
-    const hasInput = midi && midi.inputs.size > 0;
-    if (mode === 'cal' && !hasInput) { show('setup'); return say('Zum Kalibrieren wird ein MIDI-Eingang benötigt.'); }
-    if (mode === 'play' && hasInput && !skipCal && !(offsetKey() in settings.offsets)) return offerCalibration();
+    if (mode === 'play' && settings.instrument === 'klavier' && settings.source !== 'midi') {
+      show('setup');
+      return say(`Klavier braucht ein MIDI-Keyboard. Eingestellt ist: ${source().name}.`);
+    }
+    const hasInput = await inputReady();
+    if (mode === 'cal' && !hasInput) { show(home); return say('Zum Kalibrieren wird ein MIDI-Eingang benötigt.'); }
+    if (mode === 'play' && hasInput && !skipCal && !(offsetKey() in settings.offsets)) {
+      home = 'setup';
+      return offerCalibration('Ohne Kalibrierung spielen', () => { skipCal = true; start('play'); });
+    }
     await prepareAudio();
-    const cal = mode === 'cal';
-    const bpm = cal ? CAL_BPM : settings.bpm, n = cal ? 1 : settings.n, beat = 60 / bpm;
-    const exercise = cal ? null : currentExercise(), bars = cal ? 0 : roundBars();
+    if (settings.source === 'sound') await openEar();
+    const cal = mode === 'cal', check = mode === 'check', plain = mode === 'play';
+    const bpm = cal ? CAL_BPM : check ? CHECK_BPM : settings.bpm, n = plain ? settings.n : 1, beat = 60 / bpm;
+    const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
     master = ctx.createGain();
     master.gain.value = settings.volume;
     master.connect(ctx.destination);
     const t0 = ctx.currentTime + 0.25;
     const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset(), bars, pattern: exercise?.notes });
-    run = { mode, session, nextBeat: 0, viewBeat: beat, hint: '', sub: !cal && settings.sub && n > 1,
-      cal: cal ? new Calibration(session) : null, ladder: !cal && settings.ladder ? new Ladder(session, settings.tol, settings.inc) : null,
+    run = { mode, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && n > 1,
+      cal: cal ? new Calibration(session) : null, ladder: plain && settings.ladder ? new Ladder(session, settings.tol, settings.inc) : null,
       recent: [], progress: cal ? null : new Progress(session, settings.tol) };
     run.timer = setInterval(tick, 25);
     tick();
     say('');
-    run.title = cal ? 'Kalibrieren' : [unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
+    run.title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
     session.title = run.title;
     if (exercise) run.title = exercise.title; // beim Spielen genügt der kurze Titel
     $('playTitle').textContent = run.title;
-    $('hint').textContent = cal ? 'Spiele eine beliebige Taste genau auf den Klick'
-      : hasInput ? '' : 'Kein MIDI-Eingang, nur Metronom';
-    run.lane = !cal && (settings.view === 'takt' || !!exercise);
+    $('hint').textContent = cal ? source().cal
+      : check ? CHECK_HINT : hasInput ? source().hint : 'Kein MIDI-Eingang, nur Metronom';
+    run.lane = !!exercise || plain && settings.mode === 'punkte';
     $('play').classList.toggle('pitched', !!exercise);
     $('ladderBox').hidden = !run.ladder;
+    run.countIn = []; // Mikrofon: Schläge im Einzähler
     run.exercise = exercise;
     run.range = exercise && keyboardRange(exercise.notes);
     run.presses = new Map(); // gezeigte Taste -> { at, color }
@@ -882,14 +1153,16 @@ async function start(mode) {
     navigator.wakeLock?.request('screen').then(w => { if (run) wakeLock = w; else w.release(); }).catch(() => {});
     requestAnimationFrame(frame);
   } catch (e) {
-    say('Start nicht möglich: ' + e.message);
+    if (mode !== 'check') show(mode === 'cal' ? home : 'setup');
+    say('Start nicht möglich: ' + micError(e));
   } finally { starting = false; }
 }
 
 const roundBars = () => settings.ladder ? 0 : settings.bars;
-const currentExercise = () => settings.exercise ? buildExercise(settings.exercise, settings.key, settings.hand) : null;
-const currentKey = () => recordKey(settings.n, settings.bpm, settings.tol, settings.bars, currentExercise()?.id);
-const ladderKey = () => recordKey(settings.n, 'leiter', settings.tol, 0, currentExercise()?.id);
+const currentExercise = () => settings.instrument === 'klavier' ? buildExercise(settings.exercise, settings.key, settings.hand) : null;
+// Vorsatz, weil Rekorde der früheren Wertung nach Klickabstand nicht vergleichbar sind.
+const currentKey = () => 'g|' + recordKey(settings.n, settings.bpm, settings.tol, settings.bars, currentExercise()?.id);
+const ladderKey = () => 'g|' + recordKey(settings.n, 'leiter', settings.tol, 0, currentExercise()?.id);
 const beatAt = now => Math.floor(run.session.indexAt(now) / run.session.n) + BEATS; // zählt ab dem Einzähler
 const setLevel = factor => $('play').style.setProperty('--level', `var(--l${factor})`);
 
@@ -903,12 +1176,12 @@ function tick() {
     const b = run.nextBeat, k = (b - BEATS) * s.n, t = s.time(k);
     if (t > ctx.currentTime + 0.3) break;
     if (s.bars && b >= BEATS * (1 + s.bars)) break;
-    playClick(b % BEATS === 0 ? clicks.accent : clicks.beat, t);
+    if (run.mode !== 'check' || !silentBeat(k)) playClick(b % BEATS === 0 ? clicks.accent : clicks.beat, t);
     if (run.sub && b >= BEATS) for (let i = 1; i < s.n; i++) playClick(clicks.sub, s.time(k + i));
     run.nextBeat++;
   }
   if (run.cal && (run.cal.phase === 'done' || run.cal.phase === 'error')) stop();
-  else if (s.bars && heard > s.time(s.limit - 0.5) + 0.06) {
+  else if (s.bars && heard > s.time(s.limit - 0.5) + s.late + 0.01) {
     run.completed = true;
     s.complete();
     autoStopAt = performance.now();
@@ -925,9 +1198,10 @@ function stop() {
   wakeLock?.release().catch(() => {}); wakeLock = null;
   if (mode === 'cal') {
     if (cal.phase === 'done' || cal.phase === 'error') return showCalibration(cal);
-    show('setup');
+    show(home);
     return say('Kalibrierung abgebrochen.');
   }
+  if (mode === 'check') return finishCheck(session, completed);
   if (session.first === null) {
     show('setup');
     return say('Keine Anschläge aufgezeichnet.');
@@ -944,40 +1218,379 @@ function stop() {
 }
 
 // ---------- Kalibrierung ----------
-let calOffset = null;
+// buttons: [Beschriftung, Aktion], der erste ist hervorgehoben
 function calView(title, big, text, buttons) {
   $('calTitle').textContent = title;
   $('calBig').replaceChildren(...big);
   $('calText').textContent = text;
-  for (const [id, label, primary] of buttons) { $(id).textContent = label; $(id).className = primary ? 'primary' : ''; }
-  for (const id of ['calAccept', 'calAgain', 'calSkip']) $(id).hidden = !buttons.some(b => b[0] === id);
-  show('cal');
+  $('calDetails').hidden = true;
+  $('calActions').replaceChildren(...buttons.map(([label, action], i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.onclick = action;
+    if (!i && buttons.length > 1) b.className = 'primary';
+    return b;
+  }));
+  if (document.body.dataset.view !== 'cal') show('cal');
   $('calTitle').focus();
 }
-function offerCalibration() {
-  calView('Erst kurz kalibrieren?', [], 'Jedes Gerät meldet Anschläge mit etwas Verzögerung. Spiel rund 30 Schläge zum Klick, dann rechnet das Programm sie heraus. Ohne Kalibrierung können alle Werte gleichmäßig verschoben sein.',
-    [['calAgain', 'Jetzt kalibrieren', true], ['calSkip', 'Ohne Kalibrierung spielen']]);
+const fmtMs = v => (Math.round(v * 10) / 10 || 0).toLocaleString('de-DE', { minimumFractionDigits: 1 });
+// Zeilen: [Name, Wert, Zusatz]
+function fillList(id, rows) {
+  $(id).replaceChildren(...rows.map(([name, value, extra]) => {
+    const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'), small = document.createElement('small');
+    dt.textContent = name; small.textContent = ' ' + extra; dd.append(value, small); row.append(dt, dd);
+    return row;
+  }));
+}
+const CAL_NOTE = $('calNote').textContent;
+function showDetails(rows, note = CAL_NOTE) { fillList('calList', rows); $('calNote').textContent = note; $('calDetails').hidden = false; }
+const goHome = text => { show(home); say(text); $(home === 'prefs' ? 'prefsTitle' : 'start').focus(); };
+const keepOffset = () => goHome('Der bisherige Versatz bleibt.');
+
+function offerCalibration(skipLabel = 'Zurück', skip = keepOffset) {
+  const { noun, near } = source(), sound = settings.source === 'sound';
+  calView('Kalibrieren', [], sound
+    ? 'Das Programm spielt zehn Klicks und misst, wie spät sie in der Aufnahme ankommen. Du musst nichts spielen. Halte dafür eine Hörmuschel deines Kopfhörers an das Mikrofon, danach kannst du ihn aufsetzen. Die Aufnahme wird nicht gespeichert.'
+    : `Das Programm misst per Mikrofon, wann der Klick zu hören ist und wie spät ${noun} Anschläge meldet. Du musst nicht im Takt spielen. Stell das Mikrofon nah ${near}, bei Kopfhörern halte für die Klicks eine Hörmuschel daran. Mit Bluetooth-Kopfhörern miss besser ohne Mikrofon. Die Aufnahme wird nicht gespeichert.`,
+    [[sound ? 'Klicks messen' : 'Mit Mikrofon messen', micCalibrate], [sound ? 'Stattdessen zum Klick spielen' : 'Ohne Mikrofon, zum Klick spielen', () => start('cal')], [skipLabel, skip]]);
+}
+
+function showOffsetResult(title, offsetMs, se, text, trusted, again) {
+  const unit = document.createElement('small');
+  unit.textContent = ` ms ± ${Math.max(1, Math.round(se))}`;
+  const accept = ['Übernehmen', () => { setOffset(offsetMs); goHome(`Kalibriert: ${offsetMs} ms Versatz werden ab jetzt ausgeglichen.`); }];
+  const repeat = ['Nochmal messen', again];
+  calView(title, [String(offsetMs), unit], text, [...(trusted ? [accept, repeat] : [repeat, accept]), ['Verwerfen', keepOffset]]);
 }
 function showCalibration(cal) {
+  const again = () => start('cal');
   if (cal.phase === 'error') return calView('Noch nicht genau genug', [],
-    'Die Anschläge waren zu ungleichmäßig für einen sicheren Wert. Der bisherige Versatz bleibt.',
-    [['calAgain', 'Nochmal messen', true], ['calSkip', 'Zurück']]);
-  calOffset = cal.offsetMs;
-  const unit = document.createElement('small');
-  unit.textContent = ` ms ± ${Math.max(1, Math.round(cal.estimate.se))}`;
-  calView(cal.confirmed ? 'Versatz gemessen' : 'Gegentest weicht ab', [String(cal.offsetMs), unit],
+    'Die Anschläge waren zu ungleichmäßig für einen sicheren Wert. Der bisherige Versatz bleibt.', [['Nochmal messen', again], ['Zurück', keepOffset]]);
+  showOffsetResult(cal.confirmed ? 'Versatz gemessen' : 'Gegentest weicht ab', cal.offsetMs, cal.estimate.se,
     cal.confirmed ? `Der Gegentest bestätigt den Wert: im Mittel ${fmtDev(cal.residual)}.`
-      : `Im Gegentest lagst du im Mittel ${fmtDev(cal.residual)}. Miss am besten noch einmal.`,
-    [['calAccept', 'Übernehmen', cal.confirmed], ['calAgain', 'Nochmal messen', !cal.confirmed], ['calSkip', 'Verwerfen']]);
+      : `Im Gegentest lagst du im Mittel ${fmtDev(cal.residual)}. Miss am besten noch einmal.`, cal.confirmed, again);
 }
-const toSetup = text => { show('setup'); say(text); $('start').focus(); };
+
+// ---------- Messung per Mikrofon ----------
+let mic = null; // laufende Messung
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Nimmt bis zu 90 s auf, restart() beginnt von vorn. read() liefert einen Ausschnitt in Audiozeit, onBlock jeden Block sofort.
+async function openRecorder(stream, onBlock) {
+  if (!openRecorder.ready) {
+    const code = `registerProcessor('taktgenau-rec', class extends AudioWorkletProcessor {
+      process([input]) { if (input[0]) this.port.postMessage([currentFrame, input[0].slice()]); return true; }
+    })`;
+    // Als data-URL, weil Browser blob-URLs beim direkten Öffnen der Datei ablehnen.
+    await ctx.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(code));
+    openRecorder.ready = true;
+  }
+  const rate = ctx.sampleRate, data = new Float32Array(rate * 90);
+  let origin = Math.round(ctx.currentTime * rate);
+  const source = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'taktgenau-rec', { channelCount: 1, channelCountMode: 'explicit' });
+  const silent = ctx.createGain();
+  silent.gain.value = 0; // hält die Aufnahme am Laufen, ohne sie hörbar zu machen
+  node.port.onmessage = ({ data: [frame, block] }) => {
+    onBlock?.(frame, block);
+    const i = frame - origin;
+    if (i >= 0 && i + block.length <= data.length) data.set(block, i);
+  };
+  source.connect(node).connect(silent).connect(ctx.destination);
+  return {
+    restart() { origin = Math.round(ctx.currentTime * rate); data.fill(0); },
+    read: (from, to) => data.slice(Math.max(0, Math.round(from * rate) - origin), Math.max(0, Math.round(to * rate) - origin)),
+    close() { node.port.onmessage = null; source.disconnect(); node.disconnect(); silent.disconnect(); },
+  };
+}
+
+// Die Sprachfilter des Browsers würden Klicks und Anschläge verfälschen.
+const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+const micError = e => e.name === 'NotAllowedError' ? 'Der Zugriff auf das Mikrofon ist nicht erlaubt.'
+  : e.name === 'NotFoundError' ? 'Es wurde kein Mikrofon gefunden.' : e.message;
+
+// Mikrofon als Eingabe. Es bleibt offen, solange es gewählt ist, weil sich seine Latenz beim Öffnen ändern kann.
+let ear = null, earOpening = null;
+const openEar = () => ear ? Promise.resolve(ear) : earOpening ??= (async () => {
+  const stream = await openMic(), detector = new StrikeDetector(ctx.sampleRate);
+  try {
+    const rec = await openRecorder(stream, (frame, block) => {
+      for (const at of detector.push(frame, block, strikeLevel(settings.sens))) onSound(at / ctx.sampleRate);
+    });
+    ear = { ...rec, stream };
+  } catch (e) { stream.getTracks().forEach(track => track.stop()); throw e; }
+  stream.getTracks()[0].onended = () => { closeEar(); if (run) $('hint').textContent = 'Mikrofon getrennt'; };
+  const opened = ear;
+  if (settings.source !== 'sound') closeEar();
+  return opened;
+})().finally(() => { earOpening = null; });
+function closeEar() {
+  ear?.close();
+  ear?.stream.getTracks().forEach(track => track.stop());
+  ear = null;
+}
+
+let heard = 0;
+function onSound(t) {
+  flashLamp();
+  if (!$('prefs').hidden) $('heard').textContent = `${++heard} ${heard === 1 ? 'Schlag' : 'Schläge'} erkannt`;
+  if (!run || settings.source !== 'sound') return;
+  const s = run.session, beat = 60 / s.bpm, early = t - s.offsetMs / 1000 - s.start;
+  if (early < -beat / 2) {
+    run.countIn.push((early - Math.round(early / beat) * beat) * 1000);
+    run.leak = isLeak(run.countIn);
+    if (run.leak) $('hint').textContent = 'Das Mikrofon hört den Klick. Nutze Kopfhörer.';
+  }
+  register(t);
+}
+async function tryMic() {
+  heard = 0;
+  $('heard').textContent = 'Mikrofon wird geöffnet';
+  try {
+    await prepareAudio();
+    await openEar();
+    if (!heard) $('heard').textContent = 'Jetzt schlagen';
+  } catch (e) { $('heard').textContent = micError(e); }
+}
+
+async function micCalibrate() {
+  if (mic || run || starting || probe) return;
+  const m = mic = { presses: [], aborted: false };
+  const cancel = [['Abbrechen', () => { m.aborted = true; keepOffset(); }]];
+  const wait = async done => {
+    while (!done()) {
+      await sleep(30);
+      if (m.aborted) throw m;
+      sampleClock();
+    }
+  };
+  const fail = text => { throw new Error(text); };
+  let stream, rec, out;
+  try {
+    if (!await inputReady()) fail('Zum Kalibrieren wird ein MIDI-Eingang benötigt.');
+    const sound = settings.source === 'sound';
+    calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', cancel);
+    if (!sound) stream = await openMic();
+    if (m.aborted) throw m;
+    await prepareAudio();
+    if (m.aborted) throw m;
+    rec = sound ? await openEar() : await openRecorder(stream);
+    if (m.aborted) throw m;
+    rec.restart();
+    out = ctx.createGain();
+    out.gain.value = Math.max(0.5, settings.volume);
+    out.connect(ctx.destination);
+    const template = clicks.accent.getChannelData(0), rate = ctx.sampleRate;
+
+    const measureClicks = async (count, title) => {
+      calView(title, [], 'Bitte kurz still sein und nichts spielen.', cancel);
+      const t0 = ctx.currentTime + 0.4, times = Array.from({ length: count }, (_, i) => t0 + i * 0.6);
+      for (const t of times) { const src = ctx.createBufferSource(); src.buffer = clicks.accent; src.connect(out); src.start(t); }
+      await wait(() => {
+        setText('calBig', `${times.filter(t => t <= ctx.currentTime).length} / ${count}`);
+        return ctx.currentTime > times.at(-1) + 0.75;
+      });
+      return clickDelay(times.map(t => rec.read(t, t + 0.58)), template, rate)
+        ?? fail('Der Klick war im Mikrofon nicht zu hören. Stell ihn lauter oder halte den Kopfhörer ans Mikrofon.');
+    };
+
+    if (sound) {
+      // Klick und Schläge laufen über dasselbe Mikrofon, die Verzögerung des Klicks ist schon der ganze Versatz.
+      const click = await measureClicks(MIC_KEYS, 'Klick messen');
+      showOffsetResult('Versatz gemessen', Math.round(click.mean), click.sd / Math.sqrt(MIC_KEYS), 'So viel später als geplant steht der Klick in der Aufnahme. Setz jetzt den Kopfhörer auf.', true, micCalibrate);
+      return showDetails([['Klick in der Aufnahme', `${fmtMs(click.mean)} ms`, `± ${fmtMs(click.sd)}`]], 'Klick und Schläge nimmt dasselbe Mikrofon auf. Deshalb genügt die Verzögerung des Klicks. ± ist die Streuung der einzelnen Klicks.');
+    }
+    const before = await measureClicks(MIC_CLICKS, 'Klick messen');
+    m.presses = [];
+    const howTo = source().act + ', kurz und kräftig, mit einer kleinen Pause danach. Der Takt ist egal.';
+    calView('Jetzt anschlagen', [], howTo, cancel);
+    const strikes = [], end = ctx.currentTime + 60;
+    let last = -Infinity, tried = 0;
+    await wait(() => {
+      // Ein Anschlag wird erst ausgewertet, wenn sein Geräusch sicher in der Aufnahme steht.
+      while (m.presses.length && ctx.currentTime > toAudio(m.presses[0]) + before.mean / 1000 + 0.25) {
+        const at = m.presses.shift(), close = at - last < MIC_GAP;
+        last = at;
+        if (close) { setText('calText', 'Etwas langsamer, damit sich die Geräusche nicht überlagern.'); continue; }
+        const from = toAudio(at) + before.mean / 1000 - 0.2, onset = findOnset(rec.read(from, from + 0.28), rate);
+        tried++;
+        if (onset === null) { setText('calText', 'Zu leise. Schlag kräftiger an oder stell das Mikrofon näher heran.'); continue; }
+        strikes.push((toAudio(at) - from) * 1000 - onset / rate * 1000);
+        setText('calText', howTo);
+      }
+      setText('calBig', `${strikes.length} / ${MIC_KEYS}`);
+      if (ctx.currentTime > end || tried >= MIC_MAX && strikes.length < MIC_KEYS)
+        fail('Es waren zu wenige Anschläge zu erkennen. Stell das Mikrofon näher heran.');
+      return strikes.length >= MIC_KEYS;
+    });
+    const after = await measureClicks(MIC_CHECK, 'Gegenprobe');
+    const r = micResult(before.mean, after.mean, strikes);
+    if (r.error) fail(r.error);
+    showOffsetResult('Versatz gemessen', r.offsetMs, r.se, `Gemessen an ${strikes.length} Anschlägen. Die Gegenprobe bestätigt die Tonausgabe.`, true, micCalibrate);
+    showDetails([
+      ['Klick in der Aufnahme', `${fmtMs(r.click)} ms`, `± ${fmtMs(Math.max(before.sd, after.sd))}`],
+      ['Gegenprobe gegenüber Beginn', `${fmtMs(after.mean - before.mean)} ms`, ''],
+      ['Meldung gegenüber Geräusch', `${fmtMs(r.key)} ms`, `± ${fmtMs(r.keySd)}`],
+      ['Verwendete Anschläge', String(r.used), `von ${strikes.length}`],
+    ]);
+  } catch (e) {
+    if (m.aborted) return;
+    calView('Messung nicht gelungen', [], micError(e), [['Nochmal messen', micCalibrate], ['Ohne Mikrofon messen', () => start('cal')], ['Zurück', keepOffset]]);
+  } finally {
+    if (rec !== ear) rec?.close();
+    out?.disconnect();
+    stream?.getTracks().forEach(track => track.stop());
+    if (mic === m) mic = null;
+  }
+}
+
+// ---------- Prüfrunde ----------
+// Spielt eine normale Runde und vergleicht sie mit der Aufnahme.
+const CHECK_HINT = 'Spiel Viertel zum Klick. In jedem zweiten Takt schweigt er, spiel dann einfach weiter.';
+let probe = null; // Mikrofon und Aufnahme einer laufenden Prüfrunde
+let take = null;  // ausgewertete Prüfrunde
+
+function offerCheck() {
+  calView('Prüfrunde', [], 'Du spielst 8 Takte Viertel bei 60 BPM, ausgewertet wie im normalen Spiel. Das Mikrofon nimmt Klick und Tasten gemeinsam auf, danach siehst du, ob Programm und Aufnahme übereinstimmen. In jedem zweiten Takt schweigt der Klick, spiel dann einfach weiter. Der Klick muss im Mikrofon zu hören sein, nutze also Lautsprecher oder lege den Kopfhörer daneben.',
+    [['Prüfrunde starten', checkRound], ['Zurück', () => goHome('')]]);
+}
+
+async function checkRound() {
+  if (mic || run || starting || probe) return;
+  const p = probe = { stream: null, rec: null, delays: [] };
+  const stillOn = () => probe === p;
+  try {
+    if (!await inputReady()) throw new Error('Für die Prüfrunde wird ein MIDI-Eingang benötigt.');
+    calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', [['Abbrechen', () => { closeProbe(); goHome(''); }]]);
+    const stream = await openMic();
+    if (!stillOn()) return stream.getTracks().forEach(track => track.stop());
+    p.stream = stream;
+    await prepareAudio();
+    if (!stillOn()) return;
+    p.rec = await openRecorder(stream);
+    if (!stillOn()) return p.rec.close();
+    await start('check');
+    if (!run) throw new Error($('message').textContent);
+  } catch (e) {
+    if (stillOn()) checkFailed(micError(e));
+  }
+}
+function closeProbe() {
+  probe?.rec?.close();
+  probe?.stream?.getTracks().forEach(track => track.stop());
+  probe = null;
+}
+function checkFailed(text) {
+  closeProbe();
+  calView('Prüfrunde nicht gelungen', [], text, [['Nochmal', checkRound], ['Zurück', () => goHome('')]]);
+}
+
+async function finishCheck(session, completed) {
+  if (!completed) { closeProbe(); return goHome('Prüfrunde abgebrochen.'); }
+  calView('Aufnahme wird ausgewertet', [], '', []);
+  await sleep(400); // der letzte Anschlag soll ganz in der Aufnahme stehen
+  const { rec, delays } = probe, rate = ctx.sampleRate, s = session;
+  const audible = Array.from({ length: BEATS + s.limit }, (_, i) => i - BEATS).filter(k => !silentBeat(k));
+  const click = clickDelay(audible.map(k => rec.read(s.time(k), s.time(k) + 0.58)),
+    audible.map(k => (k % BEATS === 0 ? clicks.accent : clicks.beat).getChannelData(0)), rate);
+  if (!click) return checkFailed('Der Klick war im Mikrofon nicht zu hören. Stell ihn lauter oder lege den Kopfhörer ans Mikrofon.');
+  const lag = click.mean / 1000, beats = [...s.hits].sort((a, b) => a[0] - b[0]).map(([k, prog]) => {
+    if (!silentBeat(k)) return { k, prog, heard: null };
+    const from = s.time(k) + (prog + s.offsetMs) / 1000 + lag - 0.2, onset = findOnset(rec.read(from, from + 0.28), rate);
+    return { k, prog, heard: onset === null ? null : (from + onset / rate - s.time(k) - lag) * 1000 };
+  });
+  closeProbe();
+  const rows = beats.filter(b => b.heard !== null), r = compareTakes(rows, s.offsetMs);
+  if (r.verdict === 'few') return checkFailed(`Nur ${r.count} Anschläge waren in der Aufnahme zu erkennen. Stell das Mikrofon näher heran und schlag kräftiger an.`);
+  take = { s, rec, lag, beats, i: Math.max(0, beats.findIndex(b => !silentBeat(b.k))) };
+  showCheck(r, rows, delays);
+}
+
+function showCheck(r, rows, delays) {
+  const s = take.s, withClick = take.beats.filter(b => !silentBeat(b.k)).map(b => b.prog);
+  const both = `Laut Programm lagst du ohne Klick im Mittel ${fmtDev(r.prog)}, laut Aufnahme ${fmtDev(r.heard)}.`;
+  const [title, text] = {
+    ok: ['Das Programm misst richtig', both + (Math.abs(r.heard) > 15 ? ' Die Abweichung liegt also am Spiel und nicht an der Kalibrierung.' : '')],
+    off: ['Die Kalibrierung passt nicht', `${both} Mit ${r.offsetMs} ms Versatz statt ${s.offsetMs} ms würden beide übereinstimmen.`],
+    unsteady: ['Kein klares Ergebnis', both + ' Der Unterschied schwankt von Anschlag zu Anschlag zu stark. Sieh dir einzelne Anschläge im Wellenbild an.'],
+  }[r.verdict];
+  $('checkTitle').textContent = title;
+  $('checkText').textContent = text;
+  const actions = [['Nochmal prüfen', checkRound], ['Zurück zu den Einstellungen', () => goHome('')]];
+  if (r.verdict === 'off') actions.unshift([`Versatz auf ${r.offsetMs} ms setzen`, () => { setOffset(r.offsetMs); goHome(`Versatz auf ${r.offsetMs} ms gesetzt.`); }]);
+  $('checkActions').replaceChildren(...actions.map(([label, action], i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.onclick = action; if (!i) b.className = 'primary';
+    return b;
+  }));
+  fillList('checkList', [
+    ['Unterschied', `${fmtMs(r.diff)} ms`, `± ${fmtMs(r.sd)}`],
+    ['Verglichene Anschläge', String(r.used), `von ${r.count}`],
+    ['Programm, Takte mit Klick', withClick.length ? `${fmtMs(mean(withClick))} ms` : '–', withClick.length > 1 ? `± ${fmtMs(stdev(withClick))}` : ''],
+    ['Programm, Takte ohne Klick', `${fmtMs(r.prog)} ms`, `± ${fmtMs(stdev(rows.map(b => b.prog)))}`],
+    ['Aufnahme, Takte ohne Klick', `${fmtMs(r.heard)} ms`, `± ${fmtMs(stdev(rows.map(b => b.heard)))}`],
+    ['Eingestellter Versatz', `${s.offsetMs} ms`, ''],
+    ['Zustellung', `${fmtMs(median(delays))} ms`, `${fmtMs(Math.min(...delays))} bis ${fmtMs(Math.max(...delays))}`],
+  ]);
+  $('checkTable').tBodies[0].replaceChildren(...rows.map(b => {
+    const tr = document.createElement('tr');
+    tr.append(...[beatName(b.k), fmtMs(b.prog), fmtMs(b.heard), fmtMs(b.prog - b.heard)].map(v => { const td = document.createElement('td'); td.textContent = v; return td; }));
+    return tr;
+  }));
+  show('check');
+  drawWave();
+  $('checkTitle').focus();
+}
+const beatName = k => `Takt ${Math.floor(k / BEATS) + 1}, Schlag ${k % BEATS + 1}`;
+
+// 250 ms vor bis 250 ms nach dem Klick, Zeitpunkte so, wie sie in der Aufnahme stehen
+function drawWave() {
+  const { s, rec, lag, beats, i } = take, b = beats[i], half = 0.25, center = s.time(b.k) + lag;
+  const { g, w, h } = prep($('wave')), x = rec.read(center - half, center + half), mid = (h - 22) / 2;
+  const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6), X = ms => w / 2 + ms / 1000 / half * w / 2;
+  g.textAlign = 'center';
+  for (let ms = -200; ms <= 200; ms += 50) {
+    line(g, X(ms), 0, X(ms), h - 22, colors.line);
+    g.fillStyle = colors.ink2; g.fillText(ms === 0 ? '0 ms' : ms, X(ms), h - 9);
+  }
+  g.fillStyle = colors.ink2;
+  for (let px = 0; px < w; px++) {
+    let lo = 0, hi = 0;
+    for (let j = Math.floor(px / w * x.length); j < (px + 1) / w * x.length; j++) { lo = Math.min(lo, x[j]); hi = Math.max(hi, x[j]); }
+    g.fillRect(px, mid - hi / peak * mid * 0.95, 1, Math.max(1, (hi - lo) / peak * mid * 0.95));
+  }
+  line(g, X(0), 0, X(0), h - 22, colors.ink, 2);
+  line(g, X(b.prog), 0, X(b.prog), h - 22, colors.in, 3);
+  if (b.heard !== null) { g.setLineDash([6, 4]); line(g, X(b.heard), 0, X(b.heard), h - 22, colors.out, 2); g.setLineDash([]); }
+  $('waveTitle').textContent = beatName(b.k) + (silentBeat(b.k) ? ', Klick stumm' : '');
+  $('waveValues').textContent = `Programm ${fmtMs(b.prog)} ms` + (b.heard === null ? '' : `, Aufnahme ${fmtMs(b.heard)} ms`);
+  $('wavePrev').disabled = i === 0;
+  $('waveNext').disabled = i === beats.length - 1;
+}
+
+let playback = null;
+function playTake(from, to, speed) {
+  const x = take.rec.read(from, to), peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6), buf = ctx.createBuffer(1, x.length, ctx.sampleRate);
+  buf.copyToChannel(x.map(v => v / peak * 0.7), 0);
+  stopPlayback();
+  playback = ctx.createBufferSource();
+  playback.buffer = buf; playback.playbackRate.value = speed;
+  playback.connect(ctx.destination); playback.start();
+}
+function stopPlayback() { try { playback?.stop(); } catch {} playback = null; }
+const playBeat = speed => { const c = take.s.time(take.beats[take.i].k) + take.lag; playTake(c - 0.4, c + 0.5, speed); };
 
 // ---------- MIDI ----------
-let midi = null, lampTimer = 0;
+let midi = null, midiText = 'Nicht verbunden', lampTimer = 0;
+async function inputReady() {
+  if (settings.source !== 'midi') return true;
+  if (!midi) await connectMidi();
+  return hasInputNow();
+}
+const hasInputNow = () => settings.source !== 'midi' || midi?.inputs.size > 0;
 
 async function connectMidi() {
   if (!navigator.requestMIDIAccess) {
-    $('midiState').textContent = 'Nicht unterstützt. Nutze Chrome oder Edge.';
+    showDevice('Nicht unterstützt. Nutze Chrome oder Edge.');
     return;
   }
   try {
@@ -985,8 +1598,22 @@ async function connectMidi() {
     midi.onstatechange = refreshInputs;
     refreshInputs();
   } catch {
-    $('midiState').textContent = 'Zugriff nicht erlaubt';
+    showDevice('Zugriff nicht erlaubt');
   }
+}
+
+// text: Zustand ohne nutzbares MIDI-Gerät, sonst leer
+function showDevice(text = midiText) {
+  midiText = text;
+  const sel = $('input'), single = sel.value === 'all' && sel.options.length === 2, usesMidi = settings.source === 'midi';
+  $('midiState').textContent = text;
+  $('deviceName').textContent = !usesMidi ? source().name : text || sel.options[single ? 1 : sel.selectedIndex].text;
+  sel.hidden = !!text;
+  $('connect').hidden = $('connect2').hidden = !!midi || !usesMidi;
+  $('midiRow').hidden = !usesMidi;
+  $('sensRow').hidden = settings.source !== 'sound';
+  $('checkRound').hidden = settings.source === 'sound'; // Mikrofon gegen Mikrofon sagt nichts aus
+  $('sourceNote').textContent = source().note;
 }
 
 function refreshInputs() {
@@ -994,30 +1621,42 @@ function refreshInputs() {
   sel.replaceChildren(new Option('Alle Eingänge', 'all'), ...list.map(i => new Option(i.name || 'Unbenannt', i.id)));
   const found = settings.input === 'all' || list.some(i => i.id === settings.input);
   sel.value = found ? settings.input : 'all';
-  sel.hidden = !list.length;
-  $('connect').hidden = true;
-  $('midiState').textContent = list.length ? '' : 'Kein Gerät gefunden';
-  if (run && !list.length) $('hint').textContent = 'MIDI-Gerät getrennt';
+  showDevice(list.length ? '' : 'Kein Gerät gefunden');
+  if (run && !hasInputNow()) $('hint').textContent = 'MIDI-Gerät getrennt';
   for (const i of list) i.onmidimessage = onMidi;
   showOffset();
 }
 
 function onMidi(e) {
   const [status, note, velocity] = e.data;
-  if ((status & 0xf0) !== 0x90 || !velocity) return;
+  if (settings.source !== 'midi' || (status & 0xf0) !== 0x90 || !velocity) return;
   const sel = $('input').value;
   if (sel !== 'all' && e.target.id !== sel) return;
+  strike(e.timeStamp || performance.now(), note);
+}
+
+function flashLamp() {
   $('lamp').classList.add('on');
   clearTimeout(lampTimer);
   lampTimer = setTimeout(() => $('lamp').classList.remove('on'), 120);
-  if (!run) return;
-  const r = run.session.add(toAudio(e.timeStamp || performance.now()), note);
+}
+
+// Anschlag per MIDI, Tastatur oder Maus, at in Systemzeit (ms)
+function strike(at, note) {
+  flashLamp();
+  probe?.delays.push(performance.now() - at);
+  mic?.presses.push(at);
+  if (run) register(toAudio(at), note);
+}
+
+function register(t, note) {
+  const r = run.session.add(t, note);
   if (run.range) showPress(note, r);
   if (!r) return;
   run.cal?.add(r);
   const result = run.progress?.hit(r);
   if (run.lane) onResult(r, result);
-  run.recent.push({ dev: r.dev, at: performance.now() });
+  run.recent.push({ dev: r.dev, at: performance.now(), ok: result?.points > 0 });
   if (run.recent.length > 12) run.recent.shift();
 }
 
@@ -1047,10 +1686,15 @@ function onResult(r, result) {
 }
 
 // Der Versatz gilt je Eingang, weil jedes Gerät eine eigene Latenz hat.
-const offsetKey = () => $('input').selectedOptions[0]?.text || 'Alle Eingänge';
+const offsetKey = () => settings.source !== 'midi' ? source().name : $('input').selectedOptions[0]?.text || 'Alle Eingänge';
 const getOffset = () => settings.offsets[offsetKey()] ?? 0;
 function setOffset(ms) { settings.offsets[offsetKey()] = ms; save(); showOffset(); }
-function showOffset() { $('offset').value = getOffset(); }
+function showOffset() {
+  const known = offsetKey() in settings.offsets;
+  $('offset').value = getOffset();
+  $('offsetText').textContent = known ? `${getOffset()} ms` : 'Noch nicht gemessen';
+  $('calibrate').textContent = known ? 'Neu messen' : 'Messen';
+}
 
 // ---------- Darstellung ----------
 let colors = {};
@@ -1097,18 +1741,21 @@ function yAxis(g, w, left, top, bottom, max) {
   return y;
 }
 
-const scaleMax = (s, tol) => Math.min(s.step * 500, Math.max(60, tol * 1.5));
+const scaleMax = (s, tol, place) => Math.min(s.step * 500, Math.max(60, tol * 1.5, Math.abs(place) + tol * 2));
 
 // Live-Skala: links zu früh, rechts zu spät, ältere Anschläge verblassen.
 function drawMeter() {
   const { g, w, h } = prep($('meter'));
   const cal = run.mode === 'cal', tol = cal ? 0 : run.progress.tol;
-  const max = cal ? (run.cal.phase === 'check' ? 60 : 200) : scaleMax(run.session, tol);
+  const max = cal ? (run.cal.phase === 'check' ? 60 : 200) : scaleMax(run.session, tol, run.viewPlace);
   const cx = w / 2, half = w / 2 - 12, top = 4, bottom = h - 26, mid = (top + bottom) / 2;
   g.fillStyle = colors.surface; g.beginPath(); g.roundRect(0, top, w, bottom - top, 6); g.fill();
   const bw = tol / max * half;
-  g.fillStyle = colors.band; g.fillRect(cx - bw, top, 2 * bw, bottom - top);
-  line(g, cx, top, cx, bottom, colors.line2, 2);
+  // Das Band liegt um die eigene Lage, der Strich in der Mitte ist der Klick.
+  const px = cx + (cal ? 0 : Math.max(-1, Math.min(1, run.viewPlace / max))) * half, b0 = Math.max(0, px - bw), b1 = Math.min(w, px + bw);
+  g.fillStyle = colors.band; g.fillRect(b0, top, b1 - b0, bottom - top);
+  if (!cal) { g.setLineDash([4, 4]); line(g, px, top, px, bottom, colors.in, 2); g.setLineDash([]); }
+  line(g, cx, top, cx, bottom, colors.ink2, 2);
   g.font = '16px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
   g.fillStyle = colors.ink2;
   g.textAlign = 'left'; g.fillText('zu früh', 2, h - 10);
@@ -1120,7 +1767,7 @@ function drawMeter() {
     const alpha = Math.min(1 - age, newest ? 1 : 0.6 * (i + 1) / n);
     if (alpha <= 0) return;
     const x = cx + Math.max(-1, Math.min(1, p.dev / max)) * half;
-    const hh = (bottom - top) * (newest ? 0.42 : 0.26), inside = cal || Math.abs(p.dev) <= tol;
+    const hh = (bottom - top) * (newest ? 0.42 : 0.26), inside = cal || p.ok;
     g.globalAlpha = alpha;
     g.beginPath(); g.roundRect(x - 5, mid - hh, 10, 2 * hh, 5);
     if (inside) { g.fillStyle = colors.in; g.fill(); }
@@ -1142,9 +1789,11 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
     const x = X(s.time(k)), beat = k % s.n === 0, bar = k % (BEATS * s.n) === 0;
     const inset = laneH * (beat ? 0.1 : 0.22), y = top + inset, hh = laneH - 2 * inset;
     const dev = s.hits.get(k), mark = run.marks.get(k);
-    const missed = dev === undefined && now > s.time(k + 0.5) + 0.05;
+    const missed = dev === undefined && now > s.time(k + 0.5) + s.late;
     g.globalAlpha = missed ? 0.3 : 1;
-    g.fillStyle = colors.band; g.beginPath(); g.roundRect(x - tw, y, 2 * tw, hh, 3); g.fill();
+    // Das Band liegt um die eigene Lage, der Strich steht auf dem Klick.
+    const bx = X(s.time(k) + (dev === undefined ? run.viewPlace : s.center(k)) / 1000);
+    g.fillStyle = colors.band; g.beginPath(); g.roundRect(bx - tw, y, 2 * tw, hh, 3); g.fill();
     if (mark?.ok) {
       g.globalAlpha = 0.25 + 0.65 * Math.max(0, 1 - (t - mark.at) / 350);
       g.fillStyle = colors['l' + mark.factor]; g.fill();
@@ -1210,7 +1859,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
     const stem = xs.map(x => x - dir * 0.55 * S);
     ks.forEach((k, i) => {
       const dev = s.hits.get(k), mark = run.marks.get(k), wrong = s.wrong.get(k);
-      const missed = dev === undefined && now > s.time(k + 0.5) + 0.05, faded = missed || dev !== undefined && !mark?.ok;
+      const missed = dev === undefined && now > s.time(k + 0.5) + s.late, faded = missed || dev !== undefined && !mark?.ok;
       ledger(xs[i], pos[i]);
       g.globalAlpha = faded ? 0.3 : 1;
       line(g, stem[i], Y(pos[i]), stem[i], end, colors.ink, Math.max(1, 0.13 * S));
@@ -1221,6 +1870,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
       g.fillText(s.target(k).finger, xs[i], line0 + (left ? ext.bottom + 0.9 : ext.top - 0.9) * S);
       g.globalAlpha = 1;
       if (dev !== undefined && !mark?.ok) played.push({ k, dev, note: wrong });
+      else if (dev !== undefined) { g.fillStyle = colors['l' + mark.factor]; g.beginPath(); g.arc(xs[i] + dev / 1000 * speed, Y(pos[i]), 0.2 * S, 0, 7); g.fill(); }
     });
     for (let i = 0; i < beams; i++) {
       const y = end - dir * (i * 0.75 + 0.22) * S;
@@ -1243,6 +1893,9 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
     noteHead(x, q.staff - base, colors.out, 1, hollow);
     if (q.sign) drawGlyph(g, SIGNS[q.sign], x - 1.35 * S, Y(q.staff - base), S, colors.out);
   }
+  // Gestrichelt: Hier liegen die Noten, wenn du sie nach deiner Lage anschlägst.
+  const px = nowX - run.viewPlace / 1000 * speed;
+  g.setLineDash([4, 5]); line(g, px, top, px, top + laneH, colors.in, 2); g.setLineDash([]);
   g.restore();
   if (keysW) drawSideKeys(g, W, keysW, top, laneH, now, p => Y(p - base), S / 2);
   return nowX;
@@ -1469,9 +2122,10 @@ function staffSvg(exercise, n, bars) {
 
 function renderTask() {
   const exercise = currentExercise();
-  $('taskText').textContent = describeTask({ ...settings, bars: roundBars(), exercise });
+  [$('taskText').textContent, $('taskLength').textContent] = describeTask({ ...settings, bars: roundBars(), exercise });
   $('staff').innerHTML = staffSvg(exercise, settings.n, exercise?.type === 'hanon' ? 2 : 1);
   $('taskKeys').hidden = !exercise;
+  $('sub').disabled = settings.n === 1; // Viertel haben keine Unterteilung
   if (exercise && !$('setup').hidden) drawKeys('taskKeys', keyboardRange(exercise.notes), new Map(exercise.notes.map(q => [q.midi, q.name])));
 }
 
@@ -1481,17 +2135,21 @@ let points = []; // für die Abfrage per Maus
 function drawTimeline() {
   const { g, w, h } = prep($('timeline'));
   const left = 48, top = 12, bottom = h - 24, pw = w - left;
-  const s = shown, tol = s.tolerance(settings.tol), max = scaleMax(s, tol);
+  const s = shown, tol = s.tolerance(settings.tol), max = scaleMax(s, tol, median([...s.hits.values()]));
   const mid = (top + bottom) / 2;
   const from = s.time(s.first) - s.step, to = s.time(s.last + 1);
   const x = t => left + (t - from) / (to - from) * pw;
-  // Bei der Tempo-Leiter wird die Toleranz mit dem Tempo enger.
+  // Das Band folgt der eigenen Lage. Bei der Tempo-Leiter wird es mit dem Tempo enger.
+  const placeLine = [], toY = d => mid + Math.max(-max, Math.min(max, d)) / max * (bottom - top) / 2;
+  let c = s.center(s.order[0]);
   g.fillStyle = colors.band;
-  s.segs.forEach((seg, i) => {
-    const a = i ? Math.max(left, x(seg.t)) : left, z = s.segs[i + 1] ? Math.min(w, x(s.segs[i + 1].t)) : w;
-    const bh = s.tolerance(settings.tol, seg.k) / max * (bottom - top) / 2;
-    if (z > a) g.fillRect(a, mid - bh, z - a, 2 * bh);
-  });
+  for (let k = s.first; k <= s.last; k++) {
+    if (s.hits.has(k)) c = s.center(k);
+    const a = k === s.first ? left : x((s.time(k - 1) + s.time(k)) / 2), z = k === s.last ? w : x((s.time(k) + s.time(k + 1)) / 2);
+    const bt = s.tolerance(settings.tol, k), y0 = toY(c - bt), y1 = toY(c + bt);
+    g.fillRect(a, Math.min(y0, y1), z - a + 0.5, Math.abs(y1 - y0));
+    placeLine.push([a, toY(c)], [z, toY(c)]);
+  }
   const y = yAxis(g, w, left, top, bottom, max);
   points = [];
   const k0 = Math.max(0, s.first - 1), k1 = s.last + 1;
@@ -1508,6 +2166,9 @@ function drawTimeline() {
     if (px * s.n > 26) { if (isBeat) g.fillText((k / s.n) % BEATS + 1, x(s.time(k)), h - 10); }
     else if (isBar && (k / barSteps) % labelEvery === 0) g.fillText('T' + (k / barSteps + 1), x(s.time(k)), h - 10);
   }
+
+  g.beginPath(); placeLine.forEach(([a, b]) => g.lineTo(a, b));
+  g.setLineDash([6, 4]); g.strokeStyle = colors.in; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
 
   const r = Math.max(2.5, Math.min(5, px * 0.38));
   const clampY = d => y(Math.max(-max, Math.min(max, d)));
@@ -1572,7 +2233,9 @@ function renderReview() {
   $('verdict').textContent = summarize(st);
   $('kRate').textContent = Math.round(st.rate * 100) + ' %';
   // Bei schnellen Noten wird die Toleranz auf ein Viertel des Rasterschritts begrenzt.
-  $('kRateLabel').textContent = `Treffer (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
+  $('kPlace').textContent = m + ' ms';
+  $('kPlaceLabel').textContent = placeName(st.mean);
+  $('kRateLabel').textContent = `gleichmäßig${shown.pattern ? ' und richtig' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
   $('kBest').textContent = bestShown;
   const stars = st.expected < 16 ? 0 : starsFor(st.rate);
   $('kStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -1643,11 +2306,12 @@ function frame() {
   const beat = beatAt(now);
   document.querySelectorAll('#beats i').forEach((e, i) => e.classList.toggle('on', beat >= 0 && beat % BEATS === i));
   if (p) {
+    run.viewPlace = (run.viewPlace ?? 0) + (run.session.place() - (run.viewPlace ?? 0)) * 0.08; // weich nachgeführt
     const hint = p.advance(now);
     if (hint !== null) run.hint = hint;
     const stage = run.ladder?.stage;
     if (run.ladder) drawLadder(stage);
-    if ((hint !== null || stage?.next) && midi?.inputs.size) setText('hint', !stage?.next ? run.hint
+    if (run.mode !== 'check' && (hint !== null || stage?.next) && !run.leak && hasInputNow()) setText('hint', !stage?.next ? run.hint
       : stage.next > stage.bpm ? `Geschafft! Gleich ${stage.next} BPM` : stage.passed ? 'Höchsttempo gehalten' : `Noch einmal ${stage.bpm} BPM`);
     if (!run.lane) drawBars(p, now);
   }
@@ -1714,59 +2378,100 @@ $('tap').onpointerdown = e => {
   if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (taps.at(-1) - taps[0]));
 };
 
-$('tol').value = settings.tol;
-$('tol').onchange = e => { settings.tol = +e.target.value; save(); };
-$('view').onchange = e => { settings.view = e.target.value; save(); };
+// Auswahl mit offen nebeneinander stehenden Möglichkeiten: [Wert, Beschriftung]
+function segment(id, options, value, pick) {
+  for (const [v, text] of options) {
+    const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span');
+    input.type = 'radio'; input.name = id; input.checked = v === value;
+    input.onchange = () => { pick(v); save(); showSetup(); };
+    span.textContent = text; label.append(input, span); $(id).append(label);
+  }
+}
 $('volume').value = settings.volume;
 $('volume').oninput = e => { settings.volume = +e.target.value; save(); };
 $('sub').checked = settings.sub;
 $('sub').onchange = e => { settings.sub = e.target.checked; save(); };
 $('offset').onchange = e => setOffset(Math.max(-500, Math.min(500, Math.round(+e.target.value) || 0)));
-$('input').onchange = e => { settings.input = e.target.value; save(); showOffset(); };
-$('connect').onclick = connectMidi;
+$('input').onchange = e => { settings.input = e.target.value; save(); showDevice(''); showOffset(); };
+$('connect').onclick = $('connect2').onclick = connectMidi;
+$('toPrefs').onclick = () => { say(''); show('prefs'); $('prefsTitle').focus(); };
+$('prefsDone').onclick = () => { say(''); show('setup'); $('start').focus(); };
 $('start').onclick = $('again').onclick = () => start('play');
 $('nextTempo').onclick = () => { setBpm(nextBpm); start('play'); };
 $('toSetup').onclick = () => { show('setup'); $('start').focus(); };
 $('stop').onclick = stop;
 for (const [id, ex] of Object.entries(EXERCISES)) $('exercise').append(new Option(ex.name, id));
 for (const key of Object.keys(KEYS)) $('key').append(new Option(key + '-Dur', key));
-if (!EXERCISES[settings.exercise]) settings.exercise = '';
-function showPrefs() {
-  $('roundBars').value = settings.ladder ? 'ladder' : settings.bars;
+// Werte früherer Fassungen: Klavier war ein Modus, davor galt jede gewählte Übung als Klavier.
+if (!['rhythmus', 'klavier'].includes(settings.instrument)) settings.instrument = settings.mode === 'klavier' || !settings.mode && settings.exercise ? 'klavier' : 'rhythmus';
+if (!['serie', 'punkte'].includes(settings.mode)) settings.mode = ['laufzeile', 'klavier'].includes(settings.mode) || settings.view === 'takt' ? 'punkte' : 'serie';
+delete settings.view;
+if (!EXERCISES[settings.exercise]) settings.exercise = Object.keys(EXERCISES)[0];
+segment('instrument', [['rhythmus', 'Nur Rhythmus'], ['klavier', 'Klavier']], settings.instrument, v => { settings.instrument = v; });
+segment('mode', [['serie', 'Treffer in Folge'], ['punkte', 'Punktejagd']], settings.mode, v => { settings.mode = v; });
+segment('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bars, v => { settings.bars = v; });
+$('ladder').checked = settings.ladder;
+$('ladder').onchange = e => { settings.ladder = e.target.checked; save(); showSetup(); };
+segment('source', Object.entries(SOURCES).map(([id, s]) => [id, s.name]), settings.source, v => {
+  settings.source = v;
+  if (v !== 'sound') closeEar();
+  $('heard').textContent = '';
+  skipCal = false;
+  showDevice(); showOffset();
+});
+$('sens').value = settings.sens;
+$('sens').oninput = e => { settings.sens = +e.target.value; save(); };
+$('tryMic').onclick = tryMic;
+segment('tol', [10, 15, 20, 30, 50].map(v => [v, `± ${v} ms`]), settings.tol, v => { settings.tol = v; });
+function showSetup() {
   $('inc').value = settings.inc; $('inc').hidden = !settings.ladder;
   $('bpmLabel').textContent = settings.ladder ? 'BPM zu Beginn' : 'BPM';
   for (const id of ['exercise', 'key', 'hand']) $(id).value = settings[id];
-  $('key').hidden = $('hand').hidden = !settings.exercise;
-  // Vorgegebene Töne sind nur in der Laufzeile zu sehen.
-  $('view').disabled = !!settings.exercise;
-  $('view').value = settings.exercise ? 'takt' : settings.view;
+  $('ladderNote').textContent = settings.ladder ? 'je geschaffter Stufe, bis Stopp' : 'Tempo bleibt gleich';
+  $('lengthRow').hidden = settings.ladder;
+  $('pianoRow').hidden = settings.instrument !== 'klavier';
+  $('modeRow').hidden = settings.instrument === 'klavier'; // Klavier hat immer die Notenzeile
+  $('pianoNote').hidden = settings.source === 'midi';
   renderTask();
 }
-$('roundBars').onchange = e => {
-  settings.ladder = e.target.value === 'ladder';
-  if (!settings.ladder) settings.bars = +e.target.value;
-  save(); showPrefs();
-};
 $('inc').onchange = e => { settings.inc = +e.target.value; save(); renderTask(); };
-for (const id of ['exercise', 'key', 'hand']) $(id).onchange = e => { settings[id] = e.target.value; save(); showPrefs(); };
-showPrefs();
+for (const id of ['exercise', 'key', 'hand']) $(id).onchange = e => { settings[id] = e.target.value; save(); renderTask(); };
+showSetup();
 $('tones').checked = settings.tones;
 $('tones').onchange = e => { settings.tones = e.target.checked; save(); };
-$('calibrate').onclick = $('calAgain').onclick = () => { calOffset = null; start('cal'); };
-$('calAccept').onclick = () => { setOffset(calOffset); toSetup(`Kalibriert: ${calOffset} ms Versatz werden ab jetzt ausgeglichen.`); };
-$('calSkip').onclick = () => {
-  if ($('calSkip').textContent !== 'Ohne Kalibrierung spielen') return toSetup('Der bisherige Versatz bleibt.');
-  skipCal = true;
-  start('play');
-};
+$('calibrate').onclick = () => { home = 'prefs'; offerCalibration(); };
+$('checkRound').onclick = () => { home = 'prefs'; offerCheck(); };
+$('wavePrev').onclick = () => { take.i--; drawWave(); };
+$('waveNext').onclick = () => { take.i++; drawWave(); };
+$('wavePlay').onclick = () => playBeat(1);
+$('waveSlow').onclick = () => playBeat(0.25);
+$('waveAll').onclick = () => playTake(take.s.time(-BEATS), take.s.time(take.s.limit), 1);
+const striking = () => run || mic;
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && run) { e.preventDefault(); return stop(); }
+  if (settings.source === 'keys' && striking() && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey
+    && !(e.code === 'Space' && e.target.closest?.('button'))) {
+    e.preventDefault();
+    if (!e.repeat) strike(e.timeStamp);
+    return;
+  }
   if (e.code !== 'Space' || e.repeat || e.target.closest?.('input, select, button')) return;
   e.preventDefault();
-  if (document.body.dataset.view === 'cal') return;
+  if (['prefs', 'cal', 'check'].includes(document.body.dataset.view)) return;
   // Wer kurz nach dem automatischen Rundenende stoppen will, soll keine neue Runde auslösen.
   if (!run && performance.now() - autoStopAt < 1200) return;
   run ? stop() : start('play');
 });
+
+// mousedown statt pointerdown, weil es auch bei gehaltener anderer Maustaste kommt. Touch und Stift melden sich über pointerdown.
+const mouseStrike = e => {
+  if (settings.source !== 'mouse' || !striking() || e.button > 2 || e.target.closest?.('button')) return;
+  e.preventDefault();
+  strike(e.timeStamp);
+};
+addEventListener('mousedown', mouseStrike);
+addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') mouseStrike(e); });
+addEventListener('contextmenu', e => { if (settings.source === 'mouse' && striking()) e.preventDefault(); });
 
 $('timeline').onpointermove = e => {
   if (!points.length) return;
@@ -1782,11 +2487,13 @@ addEventListener('resize', redraw);
 function redraw() {
   readColors();
   renderTask();
+  if (!$('check').hidden) drawWave();
   if (!$('review').hidden) drawReview(shown.stats(settings.tol));
 }
 readColors();
 renderTask();
 $('bpm').value = $('bpmRange').value = settings.bpm;
+showDevice();
 showOffset();
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }).catch(() => {});
 </script>
