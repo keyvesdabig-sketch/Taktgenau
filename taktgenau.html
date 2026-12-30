@@ -133,46 +133,49 @@ canvas { display: block; width: 100%; }
 
 /* Spielen */
 #play { touch-action: none; user-select: none; }
-.playHead { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; }
-#playTitle { font-size: 20px; font-weight: 600; }
+.playHead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 20px; border-bottom: 3px double var(--ink); padding-bottom: 12px; }
+#playTitle { font: 400 28px/1.2 var(--serif); }
+#playBar { font: italic 400 24px/1.2 var(--serif); text-align: right; }
 #beats { display: flex; gap: 12px; }
-#beats i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line2); }
+#beats i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); }
 #beats i.on { background: var(--ink); border-color: var(--ink); }
 .streak { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; }
-#big { font-size: clamp(100px, 28vh, 240px); font-weight: 600; line-height: 1; }
+#big { font: 700 clamp(100px, 28vh, 240px)/1 var(--serif); }
 #bigLabel { font-size: 20px; }
 #best { color: var(--ink2); font-size: 18px; min-height: 26px; margin-top: 4px; }
-#cue { text-align: center; font-size: 24px; font-weight: 600; min-height: 34px; margin: 4px 0 6px; transition: color .25s; }
+#cue { text-align: center; font: italic 400 30px/1.2 var(--serif); min-height: 36px; margin: 4px 0 6px; transition: color .25s; }
 #cue[data-state=on] { color: var(--in); }
 #cue[data-state=far] { color: var(--out); }
-#meter { height: 84px; }
-#laneBox { position: relative; flex: 1; min-height: 260px; }
+#meter { height: 76px; max-width: 860px; margin: 0 auto; }
+#laneBox { position: relative; flex: 1; min-height: 260px; margin: 0 -40px; } /* bis an den Rand der Seite */
 #lane { position: absolute; inset: 0; height: 100%; }
 #hint { margin-top: 6px; text-align: center; font-size: 18px; color: var(--ink2); min-height: 26px; }
 #bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-#bars div { position: relative; height: 48px; border-radius: 4px; background: var(--chip); overflow: hidden; border: 2px solid transparent; }
-#bars div.now { border-color: var(--ink2); }
+#bars div { position: relative; height: 48px; overflow: hidden; border: 1px solid var(--line2); }
+#bars div.now { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 #bars i { position: absolute; inset: auto 0 0 0; height: 0; background: var(--go); opacity: .55; }
 #bars div.clean i { opacity: 1; }
 #bars div.clean { animation: clean .7s ease-out; }
 /* Mit laufenden Noten: nur der Fortschritt der Runde */
-#bars.thin div { height: 12px; border: 0; border-radius: 3px; }
-#bars.thin i { inset: 0 auto 0 0; width: 0; height: 100%; opacity: 1; }
+#bars.thin { gap: 0; border: 1px solid var(--ink); }
+#bars.thin div { height: 12px; border: 0; border-left: 1px solid var(--ink); }
+#bars.thin div:first-child { border-left: 0; }
+#bars.thin i { inset: 0 auto 0 0; width: 0; height: 100%; opacity: 1; background: var(--ink); }
 @keyframes clean { 0% { box-shadow: 0 0 0 0 var(--ink); border-color: var(--ink); } 100% { box-shadow: 0 0 0 14px transparent; } }
 @media (prefers-reduced-motion: reduce) { #bars div.clean { animation: none; } }
-#playBar { min-height: 64px; align-items: center; }
+#playFoot { min-height: 64px; align-items: center; }
 #hud { display: flex; flex-wrap: wrap; gap: 8px 48px; flex: 1 1 auto; }
-#hud b { display: block; font-size: 38px; font-weight: 600; line-height: 1.1; }
+#hud b { display: block; font: 700 44px/1.05 var(--serif); }
 #hud span { color: var(--ink2); }
 #hudStreak { min-width: 3ch; }
 #hudFactor { color: var(--level); transition: color .25s; }
 #hudScore { min-width: 5ch; }
 #recordBox { align-self: center; width: 190px; font-size: 15px; }
-#recordTrack { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; margin-bottom: 6px; }
+#recordTrack { height: 10px; border: 1px solid var(--ink); margin-bottom: 6px; }
 #recordTrack i { display: block; height: 100%; width: 0; background: var(--level); transition: background .25s; }
-#stop { margin-left: auto; min-width: 220px; min-height: 52px; font-size: 22px; font-weight: 600; background: var(--ink); color: var(--page); border-color: var(--ink); }
+#stop { margin-left: auto; min-width: 220px; min-height: 60px; font-size: 22px; font-weight: 600; border-width: 2px; }
 #ladderBox { display: flex; align-items: center; gap: 14px; color: var(--ink2); font-size: 18px; margin-top: 8px; }
-#ladderBox b { font-size: 48px; line-height: 1; font-weight: 600; color: var(--ink); min-width: 2ch; }
+#ladderBox b { font: 700 48px/1 var(--serif); color: var(--ink); min-width: 2ch; }
 #ladderTrack { flex: 1; height: 12px; border: 1px solid var(--ink); overflow: hidden; }
 #ladderTrack i { display: block; height: 100%; width: 0; background: var(--in); }
 #ladderText { min-width: 13em; text-align: right; }
@@ -250,7 +253,6 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
 
 @media (max-width: 760px) {
   main { padding: 12px; }
-  .sheet { padding: 14px; }
   #setup, #play { gap: 12px; }
   #play { min-height: calc(100vh - 24px); }
   #taskTitle { font-size: 32px; }
@@ -282,16 +284,20 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   #message { scroll-margin-bottom: 90px; }
   .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .seg span { padding: 9px 12px; }
-  #playTitle { font-size: 16px; }
+  .playHead { grid-template-columns: 1fr auto; padding-bottom: 8px; }
+  #playTitle { font-size: 21px; }
+  #playBar { font-size: 18px; }
+  #beats { grid-area: 2 / 1 / 3 / 3; justify-content: center; }
+  #laneBox { margin: 0 -12px; }
   #beats { gap: 8px; }
   #beats i { width: 16px; height: 16px; }
   #big { font-size: clamp(90px, 22vh, 160px); }
-  #cue { font-size: 18px; min-height: 50px; }
+  #cue { font-size: 22px; min-height: 54px; }
   #hint { font-size: 16px; }
   #bars { gap: 4px; }
   #bars div { height: 40px; }
   #hud { gap: 6px 24px; }
-  #hud b { font-size: 28px; }
+  #hud b { font-size: 34px; }
   #recordBox { width: 100%; }
   #stop { width: 100%; }
   #historyTable, #historyTable th { font-size: 13px; }
@@ -420,11 +426,12 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   </section>
 
   <section id="play" tabindex="-1" aria-label="Spielen" hidden>
+    <div class="playHead">
+      <span id="playTitle"></span>
+      <div id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <span id="playBar"></span>
+    </div>
     <div class="sheet">
-      <div class="playHead">
-        <span id="playTitle"></span>
-        <div id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      </div>
       <div id="ladderBox"><b id="ladderBpm"></b><span>BPM</span><div id="ladderTrack"><i></i></div><span id="ladderText"></span></div>
       <div class="streak" id="streakBox">
         <div id="big"></div>
@@ -437,7 +444,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <p id="hint"></p>
     </div>
     <div id="bars" aria-hidden="true"></div>
-    <div class="controls" id="playBar">
+    <div class="controls" id="playFoot">
       <div id="hud">
         <div><b id="hudStreak"></b><span>in Folge</span></div>
         <div><b id="hudFactor"></b><span>Faktor</span></div>
@@ -1544,6 +1551,7 @@ function createRun(mode) {
 function showPlay(hasInput) {
   const { mode, game, session: { bars }, ladder, lane } = run, cal = mode === 'cal';
   $('playTitle').textContent = run.title;
+  $('playBar').textContent = '';
   $('hint').textContent = cal ? source().cal
     : mode === 'check' ? CHECK_HINT : hasInput ? source().hint : 'Kein MIDI-Eingang, nur Metronom';
   $('ladderBox').hidden = !ladder;
@@ -2404,7 +2412,7 @@ function readColors() {
   for (const c of ['chip', 'surface', 'key', 'ink', 'ink2', 'line', 'line2', 'band', 'in', 'out', 'go']) colors[c] = sheet.getPropertyValue('--' + c).trim();
 }
 
-const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
+const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif', SERIF = '"Old Standard", Georgia, serif';
 function prep(canvas) {
   const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -2469,10 +2477,11 @@ function drawMeter() {
   const { g, w, h } = prep($('meter'));
   const cal = run.mode === 'cal';
   const max = cal ? (run.cal.phase === 'check' ? 60 : 200) : scaleMax(run.session, run.progress.tol, run.viewPlace);
-  const cx = w / 2, half = w / 2 - 14, top = 14, bottom = h - 26, mid = (top + bottom) / 2;
+  const cx = w / 2, half = w / 2 - 14, top = 14, bottom = h - 24, mid = (top + bottom) / 2, major = niceStep(max);
   const X = ms => cx + clamp(ms / max, -1, 1) * half;
-  g.fillStyle = colors.chip; g.beginPath(); g.roundRect(0, top, w, bottom - top, 6); g.fill();
   if (!cal) { g.fillStyle = colors.band; g.fillRect(X(-PLACE_ON), top, X(PLACE_ON) - X(-PLACE_ON), bottom - top); }
+  line(g, X(-max), bottom, X(max), bottom, colors.ink, 1.5);
+  for (let i = -Math.floor(max / major * 2); i <= max / major * 2; i++) line(g, X(i * major / 2), bottom - (i % 2 ? 7 : 14), X(i * major / 2), bottom, colors.ink, 1.5);
   const t = performance.now(), n = run.recent.length;
   run.recent.forEach((p, i) => {
     const newest = i === n - 1, age = (t - p.at) / 4000;
@@ -2483,7 +2492,7 @@ function drawMeter() {
     line(g, X(p.dev), mid - hh, X(p.dev), mid + hh, cal || p.ok ? colors.in : colors.out, 4);
     g.globalAlpha = 1;
   });
-  line(g, cx, top - 4, cx, bottom + 4, colors.ink, 3);
+  line(g, cx, top - 4, cx, bottom, colors.ink, 3);
   if (run.cue !== null) {
     const x = X(run.cue), state = placeState(run.cue);
     g.fillStyle = state === 'on' ? colors.in : state === 'far' ? colors.out : colors.ink;
@@ -2551,7 +2560,7 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
       g.globalAlpha = 1;
     }
   }
-  line(g, 0, y, w, y, colors.line2, 1);
+  line(g, 0, y, w, y, colors.ink, 1);
   g.textAlign = 'center';
   for (let b = b0; b <= b1; b++) {
     const ks = beatKeys(b, n), xs = ks.map(k => X(s.time(k)));
@@ -2580,7 +2589,7 @@ function drawBracket(g, tuplet, x0, x1, y, dir, S) {
 // Klaviermodus: laufende Notenzeile. Rechts steht die Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen.
 function drawStaffLane(g, w, top, laneH, now, seconds) {
   const s = run.session, { key, hand, notes } = run.exercise, left = hand === 'left', n = s.n;
-  const keysW = w < 700 ? 0 : 92, W = w - keysW, speed = W / seconds, base = notes[0].staff - staffPos(notes[0], hand);
+  const edge = w < 700 ? 0 : 40, keysW = w < 700 ? 0 : 100, W = w - keysW - edge, speed = W / seconds, base = notes[0].staff - staffPos(notes[0], hand);
   const ext = run.extent;
   // Der Linienabstand richtet sich nach der Höhe und danach, wie dicht die Noten stehen.
   const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat / n * speed / 1.35));
@@ -2589,13 +2598,13 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
   const signs = keySignature(key, hand), clefW = (4.4 + signs.length * 1.1) * S;
   const nowX = clamp(clefW + 6 * S, W * 0.33, W * 0.45), X = time => nowX + (time - now) * speed;
 
-  for (const p of [0, 2, 4, 6, 8]) line(g, 0, Y(p), W, Y(p), colors.line2, 1);
+  for (const p of [0, 2, 4, 6, 8]) line(g, 0, Y(p), W, Y(p), colors.ink, 1);
   drawGlyph(g, left ? BASS : TREBLE, 0.8 * S, line0, S, colors.ink);
   signs.forEach(({ sign, pos }, i) => drawGlyph(g, SIGNS[sign], (4.6 + i * 1.1) * S, Y(pos), S, colors.ink));
 
   g.save();
   g.beginPath(); g.rect(clefW, top, W - clefW, laneH); g.clip();
-  const ledger = (x, pos) => { for (const l of ledgerLines(pos)) line(g, x - S, Y(l), x + S, Y(l), colors.line2, 1); };
+  const ledger = (x, pos) => { for (const l of ledgerLines(pos)) line(g, x - S, Y(l), x + S, Y(l), colors.ink, 1); };
   const [b0, b1] = visibleBeats(now - (nowX - clefW) / speed, now + (W - nowX) / speed);
   g.textAlign = 'center';
   for (let b = b0; b <= b1; b++) {
@@ -2641,27 +2650,27 @@ function drawLane(now) {
   const laneH = Math.min(s.pattern ? 460 : 240, rest), top = head + (rest - laneH) / 2;
   const glow = Math.max(0, 1 - (t - run.levelAt) / 700);
   g.globalAlpha = (factor - 1) * 0.02 + glow * 0.2;
-  g.fillStyle = level; g.beginPath(); g.roundRect(0, top, w, laneH, 6); g.fill();
+  g.fillStyle = level; g.fillRect(0, top, w, laneH);
   g.globalAlpha = 1;
 
   const nowX = (s.pattern ? drawStaffLane : drawRhythmLane)(g, w, top, laneH, now, seconds);
-  line(g, nowX, top - 6, nowX, top + laneH + 6, colors.ink, 3);
+  line(g, nowX, top - 6, nowX, top + laneH + 6, colors.go, 3);
 
   g.textAlign = 'center';
   const beatNo = beatAt(now), res = run.result;
   g.fillStyle = colors.ink;
   if (beatNo < BEATS && !s.hits.size) {
-    g.font = `600 ${s.pattern ? 48 : 64}px ${FONT}`;
+    g.font = `700 ${s.pattern ? 48 : 64}px ${SERIF}`;
     g.fillText(Math.max(1, beatNo + 1), nowX, top - (s.pattern ? 32 : 42));
   } else if (res && run.game) { // im Training zeigt nur die Note den Fehler, sonst stünde hier etwas anderes als im Rat darunter
     g.globalAlpha = clamp(2 - (t - res.at) / 500, 0, 1);
-    g.font = `600 ${res.label === 'Perfekt' ? 38 : 30}px ${FONT}`;
+    g.font = `italic 400 ${res.label === 'Perfekt' ? 42 : 34}px ${SERIF}`;
     g.fillText(res.label, nowX, top - 32);
     g.globalAlpha = 1;
   }
 
   const barNo = clamp(Math.floor(s.indexAt(now) / s.n / BEATS) + 1, 1, s.bars || Infinity);
-  setText('playTitle', `${run.title}, Takt ${barNo}${s.bars ? ` von ${s.bars}` : ''}`);
+  setText('playBar', `Takt ${barNo}${s.bars ? ` von ${s.bars}` : ''}`);
   if (!run.game) return;
   setText('hudStreak', p.streak);
   setText('hudFactor', '×' + factor);
@@ -2711,7 +2720,7 @@ function drawSideKeys(g, x, w, top, laneH, now, rowY, kh) {
     if (isBlack(midi + 1)) rows.push({ midi: midi + 1, y: y - kh / 2, black: true });
   }
   g.save();
-  g.beginPath(); g.roundRect(x, top, w, laneH, [0, 6, 6, 0]); g.clip();
+  g.beginPath(); g.rect(x, top, w, laneH); g.clip();
   for (const black of [false, true]) for (const q of rows) {
     if (q.black !== black) continue;
     const kw = black ? w * 0.6 : w, hh = black ? kh * 0.62 : kh;
@@ -3274,6 +3283,8 @@ function redraw() {
 }
 
 readColors();
+// Zeichenflächen laden Schriften nicht von selbst.
+for (const style of ['italic 400', '700']) document.fonts.load(`${style} 20px ${SERIF}`);
 $('bpm').value = settings.bpm;
 showSetup();
 showDevice();
