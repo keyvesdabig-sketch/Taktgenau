@@ -1,6 +1,6 @@
 # Taktgenau: Projektstand
 
-Stand: 27.12.2026
+Stand: 30.12.2026
 
 Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei ohne Abhängigkeiten, läuft in Chrome und Edge.
 
@@ -13,6 +13,7 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Fertig
 
+- Gestaltung „Notenblatt“: auf jeder Hauptseite oben ein weißes Blatt, darunter die Leiste mit dem wichtigsten Knopf rechts (Start, Stopp, nächstes Tempo)
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
 - Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
 - Bei Klick mit Pausen zeigt die Auswertung, ob das Tempo in der Stille gehalten wurde, und hinterlegt die stillen Takte in der Zeitachse
@@ -25,17 +26,21 @@ Geplantes steht in `ROADMAP.md`.
 - Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Klickart mit Unterteilung
 - Einstellungen auf eigener Seite: Keyboard (Eingang, Kalibrierung, Prüfrunde, Versatz von Hand), Klang, Wertung
 - Zwei Modi: „Treffer in Folge“ (früher „Serie“; Treffer in Folge, Skala, Taktfelder) und „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
-- Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen
+- Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um die eigene Lage. Unter dem Blatt steht der Fortschritt der Runde je Takt.
 - Runden mit 8 oder 16 Takten oder endlos
 - Tempo-Leiter (auf der Startseite „Tempoänderung: steigend“, ab Werk aus): läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
-- Aufgabe auf der Startseite als helles Notenblatt, in jedem Farbschema gleich, mit angeschlossenem blauem Startknopf: Zusammenfassung mit Dauer, Notenbild des ersten Takts (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; bei beliebigen Tasten der Rhythmus auf einer Linie
+- Aufgabe auf der Startseite als großes Notenbild im Blatt: Umschalter „Nur Rhythmus / Klavier“, bei Klavier daneben Übung, Tonart und Hand, erster Takt (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; ohne Klavier der Rhythmus auf einer Linie
 - Einheiten als Noten statt als Zahlen
 - Laufzeile im Klaviermodus als laufende Notenzeile mit Schlüssel, Vorzeichen, Balken und Fingersatz; rechts eine senkrechte Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen (unter 700 px Breite ausgeblendet)
 - Auswertung mit Sternen, Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
 
 ## Entscheidungen
 
+- Blätter und Zeichenflächen sind immer hell. Bei dunklem Systemdesign wird nur die Umgebung dunkel. Das ersetzt die frühere Regel, dass die Spielansicht immer dunkel ist: Das Blatt soll beim Start stehen bleiben.
+- Schrift bleibt Bahnschrift, damit nichts eingebettet werden muss.
+- Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
+- Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
 - Abweichungen in ms, negativ heißt zu früh.
 - Jeder Anschlag gehört zum nächsten Rasterpunkt. Fast gleichzeitige Töne zählen als ein Anschlag.
 - Gewertet wird vom ersten bis zum letzten Anschlag, Pausen am Rand zählen nicht. Ausnahme: Eine zu Ende gespielte Runde wird ganz gewertet.
@@ -71,6 +76,7 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Offen
 
+- [ ] Neue Gestaltung am echten Keyboard ausprobieren, vor allem die Lesbarkeit der laufenden Noten bei hohem Tempo (bisher nur simulierte Anschläge; Prüfrunde und Mikrofonmessung in der neuen Gestaltung noch nicht durchgespielt)
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
 - [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.
 - [x] Zu frühe Anschläge geklärt: Die Prüfrunde am Nektar Panorama T6 mit Focusrite Scarlett 2i2 zeigt 3,1 ms ± 0,7 Unterschied zwischen Programm und Aufnahme. Die Kalibrierung stimmt, das Spiel liegt rund 50 ms vor dem Klick (Streuung rund 40 ms).
