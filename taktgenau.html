@@ -72,10 +72,18 @@ canvas { display: block; width: 100%; }
 #units input:checked + span { background: var(--go); color: #fff; }
 .seg input:focus-visible + span, #units input:focus-visible + span { outline: 3px solid var(--go); outline-offset: 2px; }
 
-/* Startseite: aufgebaut wie eine Notenseite, mit Titel, Tempoangabe und Notenzeile */
-#taskTitle { font-size: 50px; line-height: 1.1; text-align: center; margin-top: 6px; }
-#tempoRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; }
-#taskText { font: italic 400 20px/1.3 var(--serif); }
+/* Startseite: links wählen, rechts Vorschau und Start. Rechts bleibt beim Scrollen stehen. */
+#desk { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 0 36px; }
+#task { position: sticky; top: 20px; display: grid; gap: 14px; min-width: 0; padding-top: 8px; }
+.group { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 4px 12px; padding: 14px 0; border-top: 1px solid var(--line2); }
+.group:first-child { border-top: 0; padding-top: 0; }
+.group h2 { padding-top: 8px; }
+.group > div { min-width: 0; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px 24px; align-items: end; }
+#pianoRow { margin-bottom: 14px; }
+#tempo + .picks { margin: 12px 0 0; }
+#taskTitle { font-size: 40px; line-height: 1.1; text-align: center; text-wrap: balance; }
+#taskText { font: italic 400 20px/1.3 var(--serif); text-align: center; text-wrap: balance; }
 #tempo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #tempo > svg { width: 17px; height: 34px; flex: none; fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
 #tempo > span { display: flex; align-items: center; gap: 8px; font: 700 40px/1 var(--serif); }
@@ -87,21 +95,17 @@ canvas { display: block; width: 100%; }
 #staff { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 #staff svg { display: block; margin: 0 auto; flex: none; max-height: 190px; }
 #staff .finger { font-weight: 600; }
-#taskKeys { height: 92px; margin-top: 10px; }
-#units { display: grid; grid-template-columns: repeat(8, 1fr); border-top: 1px solid var(--ink); }
+#taskKeys { height: 92px; }
+#units { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--ink); }
 #units label { border-bottom: 1px solid var(--ink); border-right: 1px solid var(--line); }
-#units label:last-child { border-right: 0; }
+#units label:nth-child(4n) { border-right: 0; }
+#units label:nth-child(-n+4) { border-bottom-color: var(--line); }
 #units label:hover span { background: var(--chip); }
 #units span { padding: 10px 2px 8px; font-size: 16px; }
 #units svg { display: block; width: 66px; max-width: 100%; margin: 0 auto 3px; }
 .pick { display: flex; flex-direction: column; flex: 1 1 150px; min-width: 0; color: var(--ink2); font-size: 15px; }
 .pick select { width: 100%; color: var(--ink); font-size: 17px; }
-#flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; }
-#pianoRow { display: contents; }
-#setup.piano #flow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-#startRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; position: sticky; bottom: 0; z-index: 2; background: var(--page); padding: 12px 0; } /* bleibt sichtbar, wenn die Seite länger ist */
-#startRow .name { color: var(--ink2); }
-#start { min-height: 60px; min-width: 320px; margin-left: auto; font-size: 22px; }
+#start { min-height: 60px; width: 100%; font-size: 22px; }
 #pianoNote { color: var(--ink2); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .check input { width: 20px; height: 20px; }
@@ -258,27 +262,28 @@ dt { color: var(--ink2); }
 dd { margin: 0; font: 700 23px/1.2 var(--serif); text-align: right; }
 dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink2); }
 
-@media (max-width: 1000px) { #setup.piano #flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .group { grid-template-columns: 1fr; } .group h2 { padding-top: 0; } }
 @media (max-width: 760px) {
   main { padding: 12px; }
   #setup, #play { gap: 12px; }
   #play { min-height: calc(100vh - 24px); }
   #taskTitle { font-size: 28px; }
-  #tempoRow { justify-content: center; text-align: center; }
-  #tempo { justify-content: center; gap: 6px; }
+  #desk { grid-template-columns: minmax(0, 1fr); }
+  #task { position: static; border-top: 1px solid var(--ink); padding-top: 16px; }
+  .group { padding: 12px 0; }
+  .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+  #tempo { gap: 6px; }
   #tempo > span { font-size: 34px; gap: 6px; }
   #tempo #tap { padding: 4px 10px; }
   #bpm { width: 62px; }
-  #bpmLabel { margin-right: 2px; max-width: 60px; text-align: left; }
+  #bpmLabel { margin-right: 2px; }
+  #start { width: auto; }
+  .group:first-child { grid-template-columns: auto 1fr; gap: 4px 24px; align-items: baseline; }
+  #pianoRow .pick:first-child { grid-column: 1 / -1; }
   #taskText { font-size: 17px; }
   #taskKeys { height: 72px; }
-  #units { grid-template-columns: repeat(4, 1fr); }
-  #units label:nth-child(4) { border-right: 0; }
-  #units label:nth-child(-n+4) { border-bottom-color: var(--line); }
   #units span { font-size: 13px; }
   .pick { flex-basis: 130px; }
-  #flow, #setup.piano #flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
-  #startRow { position: static; padding: 0; }
   .iconic { min-width: 44px; min-height: 44px; }
   .iconic svg { display: inline; }
   .iconic span { display: none; }
@@ -347,43 +352,67 @@ dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Ba
       <button id="toHistory" class="iconic" type="button" aria-label="Verlauf"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2V18H18M5 13L9 8L12 11L17 4"/></svg><span>Verlauf</span></button>
       <button id="toPrefs" class="iconic" type="button" aria-label="Gerät und Klang"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6H9M14 6H18M2 14H5M10 14H18"/><circle cx="11.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Gerät und Klang</span></button>
     </div>
-    <h2 id="taskTitle"></h2>
-    <div id="tempoRow">
-      <div id="tempo">
-        <svg viewBox="0 0 20 40" aria-hidden="true"><ellipse cx="8" cy="33" rx="6.8" ry="4.7" transform="rotate(-20 8 33)"/><path d="M14 33V4"/></svg>
-        <span><span aria-hidden="true">=</span><input id="bpm" type="number" min="30" max="240" step="1"><label for="bpm" id="bpmLabel"></label></span>
-        <button id="slower" type="button" aria-label="5 BPM langsamer">−</button>
-        <button id="faster" type="button" aria-label="5 BPM schneller">+</button>
-        <button id="tap" type="button">Tap</button>
+    <div id="desk">
+      <div id="options">
+        <div class="group">
+          <h2>Instrument</h2>
+          <div>
+            <div class="seg" id="instrument" role="radiogroup" aria-label="Instrument"></div>
+            <p id="pianoNote">Klavier braucht ein MIDI-Keyboard.</p>
+          </div>
+        </div>
+        <div class="group">
+          <h2>Tempo</h2>
+          <div>
+            <div id="tempo">
+              <svg viewBox="0 0 20 40" aria-hidden="true"><ellipse cx="8" cy="33" rx="6.8" ry="4.7" transform="rotate(-20 8 33)"/><path d="M14 33V4"/></svg>
+              <span><span aria-hidden="true">=</span><input id="bpm" type="number" min="30" max="240" step="1"><label for="bpm" id="bpmLabel">BPM</label></span>
+              <button id="slower" type="button" aria-label="5 BPM langsamer">−</button>
+              <button id="faster" type="button" aria-label="5 BPM schneller">+</button>
+              <button id="tap" type="button">Tap</button>
+            </div>
+            <div class="picks">
+              <label class="pick">Tempoänderung<select id="ladder"></select></label>
+              <label class="pick" id="lengthRow">Länge<select id="length"></select></label>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <h2>Übung</h2>
+          <div>
+            <div class="picks" id="pianoRow">
+              <label class="pick">Tonfolge<select id="exercise"></select></label>
+              <label class="pick">Tonart<select id="key"></select></label>
+              <label class="pick">Hand<select id="hand"><option value="right">rechte Hand</option><option value="left">linke Hand</option></select></label>
+            </div>
+            <div id="units" role="radiogroup" aria-label="Notenwert"></div>
+          </div>
+        </div>
+        <div class="group">
+          <h2>Klick</h2>
+          <div class="picks">
+            <label class="pick">Klickart<select id="click"></select></label>
+            <label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label>
+          </div>
+        </div>
+        <div class="group">
+          <h2>Wertung</h2>
+          <div class="picks">
+            <label class="pick">Modus<select id="mode"></select></label>
+            <label class="pick">Toleranz für Treffer<select id="tol"></select></label>
+          </div>
+        </div>
       </div>
-      <p id="taskText"></p>
-    </div>
-    <div id="task">
-      <div id="staff"></div>
-      <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
-    </div>
-    <div id="units" role="radiogroup" aria-label="Notenwert"></div>
-    <div id="flow">
-      <div id="pianoRow">
-        <label class="pick">Tonfolge<select id="exercise"></select></label>
-        <label class="pick">Tonart<select id="key"></select></label>
-        <label class="pick">Hand<select id="hand"><option value="right">rechte Hand</option><option value="left">linke Hand</option></select></label>
+      <div id="task">
+        <h2 id="taskTitle"></h2>
+        <p id="taskText"></p>
+        <div id="staff"></div>
+        <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
+        <button id="start" class="primary" type="button">Start</button>
+        <p id="message" role="status"></p>
+        <p class="startHint"></p>
       </div>
-      <label class="pick" id="lengthRow">Länge<select id="length"></select></label>
-      <label class="pick">Tempoänderung<select id="ladder"></select></label>
-      <label class="pick">Klick<select id="click"></select></label>
-      <label class="pick">Modus<select id="mode"></select></label>
-      <label class="pick">Toleranz für Treffer<select id="tol"></select></label>
     </div>
-    <div id="startRow">
-      <span class="name">Instrument</span>
-      <div class="seg" id="instrument" role="radiogroup" aria-label="Instrument"></div>
-      <label class="check"><input id="sub" type="checkbox"> Klick mit Unterteilung</label>
-      <button id="start" class="primary" type="button">Start</button>
-    </div>
-    <p id="pianoNote">Klavier braucht ein MIDI-Keyboard.</p>
-    <p id="message" role="status"></p>
-    <p class="startHint"></p>
   </section>
 
   <section id="prefs" hidden>
@@ -3225,11 +3254,9 @@ $('sens').oninput = e => { settings.sens = +e.target.value; save(); };
 $('tryMic').onclick = tryMic;
 choose('tol', [10, 15, 20, 30, 50].map(v => [v, `± ${v} ms`]), settings.tol, v => { settings.tol = v; });
 function showSetup() {
-  $('bpmLabel').textContent = settings.ladder ? 'BPM zu Beginn' : 'BPM';
   for (const id of ['exercise', 'key', 'hand']) $(id).value = settings[id];
   $('lengthRow').hidden = settings.ladder;
   const piano = settings.instrument === 'klavier';
-  $('setup').classList.toggle('piano', piano);
   $('pianoRow').hidden = !piano;
   $('pianoNote').hidden = !piano || settings.source === 'midi';
   renderTask();
