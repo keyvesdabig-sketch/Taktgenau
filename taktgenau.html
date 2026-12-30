@@ -1327,8 +1327,36 @@ class LiveCompare {
 const $ = id => document.getElementById(id);
 
 // ---------- Einstellungen ----------
-const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, click: 'all', gap: '3+1', source: 'midi', sens: 0.5, input: 'all', instrument: '', mode: '', bars: 8, ladder: false, inc: 5, exercise: '', key: 'C', hand: 'right', tones: true, records: {}, offsets: {} };
-try { Object.assign(settings, JSON.parse(localStorage.getItem('taktgenau') || '{}')); } catch {}
+// near: wohin das Mikrofon beim Kalibrieren gehört
+const SOURCES = {
+  midi: { name: 'MIDI-Keyboard', noun: 'dein Keyboard', near: 'an die Tasten', act: 'Schlag eine beliebige Taste an', cal: 'Spiele eine beliebige Taste genau auf den Klick', hint: '', note: 'Auch E-Drums und Pads mit MIDI.' },
+  keys: { name: 'Computertastatur', noun: 'deine Tastatur', near: 'an die Tastatur', act: 'Drück eine beliebige Buchstabentaste', cal: 'Drück eine beliebige Buchstabentaste genau auf den Klick', hint: 'Spiel auf beliebigen Buchstabentasten, Esc stoppt', note: 'Alle Buchstaben, Ziffern und die Leertaste zählen als Anschlag. Esc stoppt.' },
+  mouse: { name: 'Maus', noun: 'deine Maus', near: 'an die Maus', act: 'Drück eine Maustaste', cal: 'Drück eine Maustaste genau auf den Klick', hint: 'Klick irgendwo ins Fenster, Esc stoppt', note: 'Linke und rechte Maustaste zählen, ebenso Tippen auf einem Touchscreen.' },
+  sound: { name: 'Mikrofon', cal: 'Schlag genau auf den Klick', hint: '', note: 'Für Übungspad, Trommel oder Tischplatte. Setz Kopfhörer auf, sonst zählt der Klick als Schlag. Das Mikrofon bleibt nach dem ersten Start an, damit seine Verzögerung gleich bleibt. Gespeichert wird nichts.' },
+};
+
+const DEFAULTS = {
+  n: 4, bpm: 80, tol: 20, bars: 8, sub: false, click: 'all', gap: '3+1', ladder: false, inc: 5, mode: '',
+  instrument: '', exercise: '', key: 'C', hand: 'right',
+  source: 'midi', input: 'all', sens: 0.5, offsets: {}, volume: 0.7, tones: true, records: {},
+};
+function loadSettings() {
+  const s = { ...DEFAULTS };
+  try { Object.assign(s, JSON.parse(localStorage.getItem('taktgenau') || '{}')); } catch {}
+  if (!SOURCES[s.source]) s.source = 'midi';
+  if (!['all', 'backbeat', 'gap'].includes(s.click)) s.click = 'all';
+  if (!GAPS[s.gap]) s.gap = '3+1';
+  // Werte früherer Fassungen: Klavier war ein Modus, davor galt jede gewählte Übung als Klavier.
+  if (!['rhythmus', 'klavier'].includes(s.instrument)) s.instrument = s.mode === 'klavier' || !s.mode && s.exercise ? 'klavier' : 'rhythmus';
+  // Seit es das Training gibt, ist es für alle der Ausgangspunkt, auch wenn vorher ein Spielmodus gewählt war.
+  if (!s.hasTraining) s.mode = 'training';
+  else if (s.mode !== 'training') s.mode = 'punkte'; // auch für das entfallene „Treffer in Folge“
+  s.hasTraining = true;
+  delete s.view;
+  if (!EXERCISES[s.exercise]) s.exercise = Object.keys(EXERCISES)[0];
+  return s;
+}
+const settings = loadSettings();
 const save = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
 // Verlauf der Runden, getrennt von den Einstellungen gespeichert
 const HISTORY_KEY = 'taktgenau-verlauf';
@@ -1337,17 +1365,7 @@ try { rounds = mergeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'
 const saveHistory = () => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rounds)); return true; } catch { return false; } };
 const say = text => { $('message').textContent = $('prefsMessage').textContent = text; if (text) $('message').scrollIntoView({ block: 'nearest' }); };
 
-// near: wohin das Mikrofon beim Kalibrieren gehört
-const SOURCES = {
-  midi: { name: 'MIDI-Keyboard', noun: 'dein Keyboard', near: 'an die Tasten', act: 'Schlag eine beliebige Taste an', cal: 'Spiele eine beliebige Taste genau auf den Klick', hint: '', note: 'Auch E-Drums und Pads mit MIDI.' },
-  keys: { name: 'Computertastatur', noun: 'deine Tastatur', near: 'an die Tastatur', act: 'Drück eine beliebige Buchstabentaste', cal: 'Drück eine beliebige Buchstabentaste genau auf den Klick', hint: 'Spiel auf beliebigen Buchstabentasten, Esc stoppt', note: 'Alle Buchstaben, Ziffern und die Leertaste zählen als Anschlag. Esc stoppt.' },
-  mouse: { name: 'Maus', noun: 'deine Maus', near: 'an die Maus', act: 'Drück eine Maustaste', cal: 'Drück eine Maustaste genau auf den Klick', hint: 'Klick irgendwo ins Fenster, Esc stoppt', note: 'Linke und rechte Maustaste zählen, ebenso Tippen auf einem Touchscreen.' },
-  sound: { name: 'Mikrofon', cal: 'Schlag genau auf den Klick', hint: '', note: 'Für Übungspad, Trommel oder Tischplatte. Setz Kopfhörer auf, sonst zählt der Klick als Schlag. Das Mikrofon bleibt nach dem ersten Start an, damit seine Verzögerung gleich bleibt. Gespeichert wird nichts.' },
-};
-if (!SOURCES[settings.source]) settings.source = 'midi';
 const source = () => SOURCES[settings.source];
-if (!['all', 'backbeat', 'gap'].includes(settings.click)) settings.click = 'all';
-if (!GAPS[settings.gap]) settings.gap = '3+1';
 const clickKind = () => settings.click === 'gap' ? settings.gap : settings.click;
 // Viertel haben keine Unterteilung, und bei 2 und 4 verriete sie die fehlenden Schläge.
 const canSub = () => settings.n > 1 && settings.click !== 'backbeat';
@@ -3073,14 +3091,6 @@ $('toSetup').onclick = () => { show('setup'); $('start').focus(); };
 $('stop').onclick = stop;
 for (const [id, ex] of Object.entries(EXERCISES)) $('exercise').append(new Option(ex.name, id));
 for (const key of Object.keys(KEYS)) $('key').append(new Option(key + '-Dur', key));
-// Werte früherer Fassungen: Klavier war ein Modus, davor galt jede gewählte Übung als Klavier.
-if (!['rhythmus', 'klavier'].includes(settings.instrument)) settings.instrument = settings.mode === 'klavier' || !settings.mode && settings.exercise ? 'klavier' : 'rhythmus';
-// Seit es das Training gibt, ist es für alle der Ausgangspunkt, auch wenn vorher ein Spielmodus gewählt war.
-if (!settings.hasTraining) settings.mode = 'training';
-else if (settings.mode !== 'training') settings.mode = 'punkte'; // auch für das entfallene „Treffer in Folge“
-settings.hasTraining = true;
-delete settings.view;
-if (!EXERCISES[settings.exercise]) settings.exercise = Object.keys(EXERCISES)[0];
 segment('instrument', [['rhythmus', 'Rhythmus'], ['klavier', 'Klavier']], settings.instrument, v => { settings.instrument = v; });
 choose('mode', [['training', 'Training'], ['punkte', 'Spiel: Punktejagd']], settings.mode, v => { settings.mode = v; });
 choose('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bars, v => { settings.bars = v; });
@@ -3111,7 +3121,6 @@ function showSetup() {
   renderTask();
 }
 for (const id of ['exercise', 'key', 'hand']) $(id).onchange = e => { settings[id] = e.target.value; save(); renderTask(); };
-showSetup();
 $('tones').checked = settings.tones;
 $('tones').onchange = e => { settings.tones = e.target.checked; save(); };
 $('calibrate').onclick = () => { home = 'prefs'; offerCalibration(); };
@@ -3167,9 +3176,10 @@ function redraw() {
   if (!$('history').hidden && rounds.length) drawHistory();
   if (!$('review').hidden) drawReview(shown.stats(settings.tol));
 }
+
 readColors();
-renderTask();
 $('bpm').value = settings.bpm;
+showSetup();
 showDevice();
 showOffset();
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }).catch(() => {});
