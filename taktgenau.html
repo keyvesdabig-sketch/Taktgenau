@@ -258,17 +258,18 @@ dt { color: var(--ink2); }
 dd { margin: 0; font: 700 23px/1.2 var(--serif); text-align: right; }
 dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink2); }
 
+@media (max-width: 1000px) { #setup.piano #flow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   main { padding: 12px; }
   #setup, #play { gap: 12px; }
   #play { min-height: calc(100vh - 24px); }
-  #taskTitle { font-size: 32px; }
+  #taskTitle { font-size: 28px; }
   #tempoRow { justify-content: center; text-align: center; }
   #tempo { justify-content: center; gap: 6px; }
   #tempo > span { font-size: 34px; gap: 6px; }
   #tempo #tap { padding: 4px 10px; }
   #bpm { width: 62px; }
-  #bpmLabel { margin-right: 2px; }
+  #bpmLabel { margin-right: 2px; max-width: 60px; text-align: left; }
   #taskText { font-size: 17px; }
   #taskKeys { height: 72px; }
   #units { grid-template-columns: repeat(4, 1fr); }
@@ -2420,7 +2421,7 @@ function readColors() {
   // Die Farben hängen nicht vom System ab: einmal lesen reicht.
   const sheet = getComputedStyle($('task')), play = getComputedStyle($('play'));
   for (const c of ['l1', 'l2', 'l3', 'l4']) colors[c] = play.getPropertyValue('--' + c).trim();
-  for (const c of ['chip', 'surface', 'key', 'ink', 'ink2', 'line', 'line2', 'band', 'in', 'out', 'go']) colors[c] = sheet.getPropertyValue('--' + c).trim();
+  for (const c of ['surface', 'ink', 'ink2', 'line', 'line2', 'band', 'in', 'out', 'go']) colors[c] = sheet.getPropertyValue('--' + c).trim();
 }
 
 const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif', SERIF = '"Old Standard", Georgia, serif';

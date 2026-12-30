@@ -14,7 +14,7 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Fertig
 
-- Gestaltung „Notenblatt“: beim Spielen und in der Auswertung oben ein weißes Blatt, darunter die Leiste mit dem wichtigsten Knopf rechts (Stopp, nächstes Tempo); auf der Startseite ist das Blatt die Vorschau
+- Gestaltung „Notenblatt“ (neu am 30.12.2026): Die ganze Seite ist Papier, gegliedert mit Linien statt Kästen. Überschriften, Hinweise und große Zahlen in Old Standard, alles andere in Bahnschrift. Blau steht für Bedienung und die Jetzt-Linie, Grün für Treffer, Orange für daneben. Die Farben stehen als Variablen am Anfang der Stilregeln, die Zeichenflächen lesen sie von dort.
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
 - Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
 - Bei Klick mit Pausen zeigt die Auswertung, ob das Tempo in der Stille gehalten wurde, und hinterlegt die stillen Takte in der Zeitachse
@@ -25,10 +25,10 @@ Geplantes steht in `ROADMAP.md`.
 - Prüfrunde: 4 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild, Anhören und Messwerten zur Tonausgabe
 - Live-Vergleich von MIDI und Audio (Gerät und Klang, Kalibrierung prüfen): zeigt je Schlag die Abweichung vom Klick laut MIDI und laut Aufnahme, dazu Unterschied, Verlauf und Mittelwerte; gedacht für ein Drum-Pad
 - Ansichten: Startseite, Spielen, Auswertung, Verlauf, Gerät und Klang, dazu Kalibrierung, Prüfrunde und Live-Vergleich
-- Startseite in getrennten Bereichen: „Übung einstellen“ (Instrument, bei Klavier Tonfolge mit Tonart und Hand, Notenwert, Tempo, Ablauf), „Vorschau“ ohne Bedienelemente, Start über die ganze Breite, darunter der Tipp. „Ablauf“ zeigt Länge, Tempoänderung, Klickart, Unterteilung, Modus und Toleranz offen als Felder. Über dem Notenbild steht, was in der Runde passiert: Länge mit ungefährer Dauer und Klick. Modus und Toleranz fehlen dort, weil sie nur die Wertung betreffen. Start bleibt immer im Bild. Auf dem Handy sind Verlauf und „Gerät und Klang“ Symbole.
+- Startseite wie eine Notenseite: Übung als Titel, Tempo als „♩ = 80“ mit −, + und Tap, daneben, was in der Runde passiert (Länge mit ungefährer Dauer und Klick), darunter Vorschau, Notenwert und die Auswahlfelder (bei Klavier zuerst Tonfolge, Tonart und Hand, dann Länge, Tempoänderung, Klick, Modus, Toleranz). Unten Instrument, Unterteilung und Start. Modus und Toleranz fehlen in der Beschreibung, weil sie nur die Wertung betreffen. Start bleibt immer im Bild. Auf dem Handy sind Verlauf und „Gerät und Klang“ Symbole.
 - „Gerät und Klang“ auf eigener Seite (früher „Einstellungen“): Eingabe (Gerät, Eingang, Kalibrierung) und Klang. Prüfrunde und Live-Vergleich stehen eingeklappt unter „Kalibrierung prüfen“, daneben „Versatz von Hand ändern“.
 - Zwei Modi: „Training“ (Standard, auch für bestehende Nutzer): laufende Noten, Lageskala und Genauigkeit, ohne Punkte, Faktor, Sterne, Rekorde und Belohnungstöne. Dazu das Spiel „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
-- Laufzeile mit Wertung je Anschlag, in der Punktejagd mit Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um den Klick. Unter dem Blatt steht der Fortschritt der Runde je Takt.
+- Laufzeile mit Wertung je Anschlag, in der Punktejagd mit Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um den Klick. Darunter stehen der Rat, ein Lineal für die Lage zum Klick und der Fortschritt der Runde je Takt.
 - Runden mit 8 oder 16 Takten oder endlos
 - Tempo-Leiter (auf der Startseite „Tempoänderung: steigend“, ab Werk aus): läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
@@ -41,8 +41,8 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Entscheidungen
 
-- Blätter und Zeichenflächen sind immer hell. Bei dunklem Systemdesign wird nur die Umgebung dunkel. Das ersetzt die frühere Regel, dass die Spielansicht immer dunkel ist.
-- Schrift bleibt Bahnschrift, damit nichts eingebettet werden muss.
+- Die App ist immer hell, auch bei dunklem Systemdesign. Seit die ganze Seite Papier ist, gibt es keine dunkle Umgebung mehr.
+- Old Standard ist als kleine Teilmenge (deutsche Zeichen, drei Schnitte, zusammen rund 46 KB) in der Datei eingebettet, damit die App per Doppelklick und ohne Internet läuft. Lizenz: SIL Open Font License, der Hinweis steht bei der Schrift. Fehlende Zeichen kommen aus Georgia. Texte bleiben in Bahnschrift.
 - Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Im Schnitt deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
 - Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
@@ -75,7 +75,7 @@ Geplantes steht in `ROADMAP.md`.
 - Rückmeldung in der Notenzeile über die Notenköpfe: Treffer in der Stufenfarbe; daneben gegangene Anschläge orange an der wirklich gespielten Stelle und Tonhöhe, die Vorgabe wird blass; ausgelassen blass; zusätzlich orange und hohl.
 - Anschläge aus anderen Oktaven erscheinen auf der gezeigten Klaviatur in der Oktave der Übung.
 - Das Fingerprofil setzt voraus, dass der angezeigte Fingersatz gespielt wird. MIDI überträgt keine Finger.
-- Die Startseite folgt der Reihenfolge einstellen, sehen, starten. Was zur Übung gehört, steht dort, was zu Gerät und Klang gehört, im Menü. „Drums“ bleibt als Name für den geplanten Modus frei.
+- Die Startseite zeigt zuerst, was gespielt wird, dann die Einstellungen, dann Start. Was zur Übung gehört, steht dort, was zu Gerät und Klang gehört, im Menü. „Drums“ bleibt als Name für den geplanten Modus frei.
 - Instrument, Tempoänderung, Länge und Modus sind getrennte Fragen. Die Länge entfällt bei steigendem Tempo, der Modus gilt für beide Instrumente. Alte gespeicherte Werte werden beim ersten Laden übernommen. Übung, Tonart und Hand bleiben gemerkt, wenn „Rhythmus“ gewählt ist.
 - Kalibrierung und Prüfrunde führen dorthin zurück, wo sie gestartet wurden: zu „Gerät und Klang“ oder, beim Angebot vor dem ersten Start, auf die Startseite.
 - Mikrofon als Eingabe: Die Schläge werden direkt in der Audiozeit erkannt. Klick und Schlag laufen über dasselbe Mikrofon, deshalb ist die Verzögerung des Klicks in der Aufnahme schon der ganze Versatz. Das Mikrofon bleibt offen, solange es gewählt ist, weil sich seine Latenz beim Öffnen ändern kann. Zwischen zwei Schlägen müssen 40 ms liegen.
