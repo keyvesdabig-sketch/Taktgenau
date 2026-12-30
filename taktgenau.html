@@ -878,6 +878,13 @@ function summarize(st) {
 const notation = n => ({ beams: n === 1 ? 0 : n < 4 ? 1 : n < 8 ? 2 : 3, tuplet: [3, 5, 6, 7].includes(n) ? n : 0 });
 // Höhe im Notensystem: 0 ist die unterste Linie, 8 die oberste (E4 im Violin-, G2 im Bassschlüssel).
 const staffPos = (note, hand) => note.staff - (hand === 'left' ? 25 : 37);
+// Hilfslinien, die eine Note auf der Höhe pos braucht
+function ledgerLines(pos) {
+  const lines = [];
+  for (let l = -2; l >= pos; l -= 2) lines.push(l);
+  for (let l = 10; l <= pos; l += 2) lines.push(l);
+  return lines;
+}
 const SHARPS = { C: 0, G: 1, D: 2, A: 3, E: 4, F: -1 };
 function keySignature(key, hand) {
   const c = SHARPS[key], down = hand === 'left' ? 2 : 0;
@@ -1667,42 +1674,53 @@ function renderHistory() {
 const historyList = () => rounds.filter(e => historyGroup(e) === historyPick.group && tempoBand(e.bpm) === historyPick.band);
 const dayOf = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
 
-// Beide Bilder teilen sich die Einteilung: eine Spalte je Runde, ein Strich je neuem Tag.
 function drawHistory() {
-  const list = historyList(), left = 48, single = list.length < 2; // ein einzelner Punkt ist noch kein Verlauf
+  const list = historyList(), single = list.length < 2; // ein einzelner Punkt ist noch kein Verlauf
   $('historyFirst').hidden = !single;
   $('accPanel').hidden = $('placePanel').hidden = single;
   if (single) return;
-  const columns = (g, w, h) => {
-    const step = (w - left - 8) / list.length, X = i => left + 8 + (i + 0.5) * step;
-    let label = -Infinity;
-    g.textAlign = 'left';
-    list.forEach((e, i) => {
-      if (i && dayOf(e.t) === dayOf(list[i - 1].t)) return;
-      const x = X(i) - step / 2;
-      line(g, x, 10, x, h - 22, colors.line2);
-      if (x < label + 52 || x > w - 40) return;
-      g.fillStyle = colors.ink2; g.fillText(dayOf(e.t), x + 3, h - 9);
-      label = x;
-    });
-    return { X, r: Math.max(2, Math.min(5, step * 0.35)) };
-  };
-  const dot = (g, e, x, y, r) => { // Training gefüllt, Spiel hohl
-    g.beginPath(); g.arc(x, y, r, 0, 7);
-    g.fillStyle = e.mode === 'training' ? colors.in : colors.surface; g.fill();
-    g.strokeStyle = colors.in; g.lineWidth = Math.min(2, r * 0.6); g.stroke();
-  };
-  {
-    const { g, w, h } = prep($('accChart')), max = Math.max(20, ...list.map(e => e.acc)) * 1.1, Y = v => h - 22 - v / max * (h - 32);
-    g.textAlign = 'right';
-    for (let v = 0, st = niceStep(max); v <= max; v += st) { line(g, left, Y(v), w, Y(v), v ? colors.line : colors.line2); g.fillStyle = colors.ink2; g.fillText(v, left - 8, Y(v)); }
-    const { X, r } = columns(g, w, h);
-    g.beginPath(); list.forEach((e, i) => g.lineTo(X(i), Y(median(list.slice(Math.max(0, i - 4), i + 1).map(x => x.acc)))));
-    g.strokeStyle = colors.ink; g.lineWidth = 2; g.stroke();
-    list.forEach((e, i) => dot(g, e, X(i), Y(e.acc), r));
+  drawAccuracy(list);
+  drawPlaces(list);
+}
+// Beide Bilder teilen sich die Einteilung: eine Spalte je Runde, ein Strich je neuem Tag.
+function historyColumns({ g, w, h }, list) {
+  const step = (w - AXIS - 8) / list.length, X = i => AXIS + 8 + (i + 0.5) * step;
+  let label = -Infinity;
+  g.textAlign = 'left';
+  list.forEach((e, i) => {
+    if (i && dayOf(e.t) === dayOf(list[i - 1].t)) return;
+    const x = X(i) - step / 2;
+    line(g, x, 10, x, h - 22, colors.line2);
+    if (x < label + 52 || x > w - 40) return;
+    g.fillStyle = colors.ink2; g.fillText(dayOf(e.t), x + 3, h - 9);
+    label = x;
+  });
+  return { X, r: clamp(step * 0.35, 2, 5) };
+}
+function historyDot(g, e, x, y, r) { // Training gefüllt, Spiel hohl
+  disc(g, x, y, r, e.mode === 'training' ? colors.in : colors.surface);
+  g.strokeStyle = colors.in; g.lineWidth = Math.min(2, r * 0.6); g.stroke();
+}
+function drawAccuracy(list) {
+  const sheet = prep($('accChart')), { g, w, h } = sheet, max = Math.max(20, ...list.map(e => e.acc)) * 1.1, Y = v => h - 22 - v / max * (h - 32);
+  g.textAlign = 'right';
+  for (let v = 0, st = niceStep(max); v <= max; v += st) {
+    line(g, AXIS, Y(v), w, Y(v), v ? colors.line : colors.line2);
+    g.fillStyle = colors.ink2; g.fillText(v, AXIS - 8, Y(v));
   }
-  const { g, w, h } = prep($('placeChart')), y = yAxis(g, w, left, 10, h - 22, Math.max(20, ...list.map(e => Math.abs(e.mean) + e.sd)) * 1.1), { X, r } = columns(g, w, h);
-  list.forEach((e, i) => { line(g, X(i), y(e.mean - e.sd), X(i), y(e.mean + e.sd), colors.line2, 2); dot(g, e, X(i), y(e.mean), r); });
+  const { X, r } = historyColumns(sheet, list);
+  g.beginPath();
+  list.forEach((e, i) => g.lineTo(X(i), Y(median(list.slice(Math.max(0, i - 4), i + 1).map(x => x.acc)))));
+  g.strokeStyle = colors.ink; g.lineWidth = 2; g.stroke();
+  list.forEach((e, i) => historyDot(g, e, X(i), Y(e.acc), r));
+}
+function drawPlaces(list) {
+  const sheet = prep($('placeChart')), { g, w, h } = sheet;
+  const y = yAxis(g, w, 10, h - 22, Math.max(20, ...list.map(e => Math.abs(e.mean) + e.sd)) * 1.1), { X, r } = historyColumns(sheet, list);
+  list.forEach((e, i) => {
+    line(g, X(i), y(e.mean - e.sd), X(i), y(e.mean + e.sd), colors.line2, 2);
+    historyDot(g, e, X(i), y(e.mean), r);
+  });
 }
 
 function saveHistoryFile() {
@@ -2205,14 +2223,14 @@ function showBench(final = false) {
 }
 
 function drawBench() {
-  const { g, w, h } = prep($('benchPlot')), rows = bench.compared, left = 48;
+  const { g, w, h } = prep($('benchPlot')), rows = bench.compared;
   const max = Math.max(30, ...rows.flatMap(row => [Math.abs(row.prog), Math.abs(row.heard)])) * 1.1;
-  const y = yAxis(g, w, left, 10, h - 22, max), step = Math.min(44, (w - left - 20) / Math.max(1, rows.length));
+  const y = yAxis(g, w, 10, h - 22, max), step = Math.min(44, (w - AXIS - 20) / Math.max(1, rows.length));
   g.textAlign = 'center';
   rows.forEach((row, i) => {
-    const x = left + 10 + (i + 0.5) * step;
+    const x = AXIS + 10 + (i + 0.5) * step;
     line(g, x, y(row.prog), x, y(row.heard), colors.line2, 2);
-    g.fillStyle = colors.in; g.beginPath(); g.arc(x, y(row.prog), 5, 0, 7); g.fill();
+    disc(g, x, y(row.prog), 5, colors.in);
     g.strokeStyle = colors.out; g.lineWidth = 2; g.beginPath(); g.arc(x, y(row.heard), 7, 0, 7); g.stroke();
     if (step >= 22 || i % 5 === 4) { g.fillStyle = colors.ink2; g.fillText(i + 1, x, h - 9); }
   });
@@ -2389,16 +2407,18 @@ const line = (g, x1, y1, x2, y2, color, width = 1) => {
   g.strokeStyle = color; g.lineWidth = width;
   g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
 };
+const disc = (g, x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
 const niceStep = max => [1, 2, 5, 10, 20, 25, 50, 100].find(s => max / s <= 3.2) || 200;
 
-function yAxis(g, w, left, top, bottom, max) {
+const AXIS = 48; // Breite der Beschriftung links
+function yAxis(g, w, top, bottom, max) {
   const mid = (top + bottom) / 2, y = d => mid + d / max * (bottom - top) / 2;
   const st = niceStep(max);
   g.textAlign = 'right';
   for (let v = -Math.floor(max / st) * st; v <= max; v += st) {
-    line(g, left, y(v), w, y(v), v === 0 ? colors.line2 : colors.line, v === 0 ? 1.5 : 1);
+    line(g, AXIS, y(v), w, y(v), v === 0 ? colors.line2 : colors.line, v === 0 ? 1.5 : 1);
     g.fillStyle = colors.ink2;
-    g.fillText(Math.abs(v), left - 8, y(v));
+    g.fillText(Math.abs(v), AXIS - 8, y(v));
   }
   g.save();
   g.fillStyle = colors.ink2; g.textAlign = 'center';
@@ -2436,7 +2456,7 @@ function drawMeter() {
   const cal = run.mode === 'cal';
   const max = cal ? (run.cal.phase === 'check' ? 60 : 200) : scaleMax(run.session, run.progress.tol, run.viewPlace);
   const cx = w / 2, half = w / 2 - 14, top = 14, bottom = h - 26, mid = (top + bottom) / 2;
-  const X = ms => cx + Math.max(-1, Math.min(1, ms / max)) * half;
+  const X = ms => cx + clamp(ms / max, -1, 1) * half;
   g.fillStyle = colors.page; g.beginPath(); g.roundRect(0, top, w, bottom - top, 6); g.fill();
   if (!cal) { g.fillStyle = colors.band; g.fillRect(X(-PLACE_ON), top, X(PLACE_ON) - X(-PLACE_ON), bottom - top); }
   const t = performance.now(), n = run.recent.length;
@@ -2478,13 +2498,19 @@ function drawGroup(g, { ks, xs, ys, end, dir, S, X, now, dotY = 0 }) {
     line(g, stem[i], ys[i], stem[i], end, colors.ink, Math.max(1, 0.13 * S));
     drawHead(g, xs[i], ys[i], S, color, mark?.ok ? 1 + 0.4 * Math.max(0, 1 - (t - mark.at) / 220) : 1);
     g.globalAlpha = 1;
-    if (mark?.ok) { g.fillStyle = color; g.beginPath(); g.arc(X(s.time(k) + s.hits.get(k) / 1000), ys[i] + dotY, Math.max(2, 0.2 * S), 0, 7); g.fill(); }
+    if (mark?.ok) disc(g, X(s.time(k) + s.hits.get(k) / 1000), ys[i] + dotY, Math.max(2, 0.2 * S), color);
   });
   for (let i = 0; i < notation(s.n).beams; i++) {
     const y = end - dir * (i * 0.75 + 0.22) * S;
     line(g, stem[0], y, stem.at(-1), y, colors.ink, 0.45 * S);
   }
   return stem;
+}
+const beatKeys = (b, n) => Array.from({ length: n }, (_, i) => b * n + i); // Rasterindizes eines Schlags
+// Erster und letzter Schlag zwischen zwei Zeiten, mit einem Schlag Rand.
+function visibleBeats(from, to) {
+  const s = run.session;
+  return [Math.max(0, Math.floor(s.indexAt(from) / s.n) - 1), Math.floor(Math.min((s.limit - 1) / s.n, s.indexAt(to) / s.n + 1))];
 }
 // Was danebenging, steht dort, wo es wirklich gespielt wurde. Zusätzliche Anschläge sind hohl.
 function strayHits(from, to) {
@@ -2501,9 +2527,7 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
   const step = s.seg(s.indexAt(now)).step * speed, S = Math.min(22, laneH / 8, step / 1.5); // Größe wie der Linienabstand im Notensystem
   const y = top + laneH * 0.62, tw = Math.max(2, tol / 1000 * speed), bandTop = y - 1.6 * S, bandH = 3.2 * S;
   const { beams, tuplet } = notation(n), end = y - Math.max(40, S * (3.2 + Math.max(0, beams - 1) * 0.6));
-  const lastBeat = (s.limit - 1) / n;
-  const b0 = Math.max(0, Math.floor(s.indexAt(now - nowX / speed) / n) - 1), b1 = Math.min(lastBeat, s.indexAt(now + (w - nowX) / speed) / n + 1);
-  const from = b0 * n, to = (Math.floor(b1) + 1) * n;
+  const [b0, b1] = visibleBeats(now - nowX / speed, now + (w - nowX) / speed), from = b0 * n, to = (b1 + 1) * n;
   for (let k = from; k < to && k < s.limit; k++) {
     const mark = run.marks.get(k), bx = X(s.time(k));
     g.fillStyle = colors.band; g.fillRect(bx - tw, bandTop, 2 * tw, bandH);
@@ -2516,7 +2540,7 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
   line(g, 0, y, w, y, colors.line2, 1);
   g.textAlign = 'center';
   for (let b = b0; b <= b1; b++) {
-    const ks = Array.from({ length: n }, (_, i) => b * n + i), xs = ks.map(k => X(s.time(k)));
+    const ks = beatKeys(b, n), xs = ks.map(k => X(s.time(k)));
     if (b % BEATS === 0) {
       const x = xs[0] - Math.min(1.6 * S, step / 2);
       line(g, x, y - 2 * S, x, y + 2 * S, colors.ink2, 1.5);
@@ -2529,6 +2553,16 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
   return nowX;
 }
 
+// Klammer mit Gruppenzahl von x0 bis x1
+function drawBracket(g, tuplet, x0, x1, y, dir, S) {
+  const mid = (x0 + x1) / 2;
+  g.fillStyle = colors.ink; g.font = `${1.3 * S}px ${FONT}`; g.fillText(tuplet, mid, y);
+  for (const [a, z] of [[x0, mid - 0.8 * S], [x1, mid + 0.8 * S]]) {
+    line(g, a, y - dir * 0.45 * S, a, y, colors.ink2);
+    line(g, a, y, z, y, colors.ink2);
+  }
+}
+
 // Klaviermodus: laufende Notenzeile. Rechts steht die Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen.
 function drawStaffLane(g, w, top, laneH, now, seconds) {
   const s = run.session, { key, hand, notes } = run.exercise, left = hand === 'left', n = s.n;
@@ -2539,7 +2573,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
   const line0 = top + laneH / 2 - (ext.top + ext.bottom) / 2 * S; // oberste Notenlinie
   const Y = pos => line0 + (4 - pos / 2) * S;
   const signs = keySignature(key, hand), clefW = (4.4 + signs.length * 1.1) * S;
-  const nowX = Math.max(W * 0.33, Math.min(clefW + 6 * S, W * 0.45)), X = time => nowX + (time - now) * speed;
+  const nowX = clamp(clefW + 6 * S, W * 0.33, W * 0.45), X = time => nowX + (time - now) * speed;
 
   for (const p of [0, 2, 4, 6, 8]) line(g, 0, Y(p), W, Y(p), colors.line2, 1);
   drawGlyph(g, left ? BASS : TREBLE, 0.8 * S, line0, S, colors.ink);
@@ -2547,15 +2581,11 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
 
   g.save();
   g.beginPath(); g.rect(clefW, top, W - clefW, laneH); g.clip();
-  const ledger = (x, pos) => {
-    for (let l = -2; l >= pos; l -= 2) line(g, x - S, Y(l), x + S, Y(l), colors.line2, 1);
-    for (let l = 10; l <= pos; l += 2) line(g, x - S, Y(l), x + S, Y(l), colors.line2, 1);
-  };
-  const lastBeat = (s.limit - 1) / n;
-  const b0 = Math.max(0, Math.floor(s.indexAt(now - (nowX - clefW) / speed) / n) - 1), b1 = Math.min(lastBeat, s.indexAt(now + (W - nowX) / speed) / n + 1);
+  const ledger = (x, pos) => { for (const l of ledgerLines(pos)) line(g, x - S, Y(l), x + S, Y(l), colors.line2, 1); };
+  const [b0, b1] = visibleBeats(now - (nowX - clefW) / speed, now + (W - nowX) / speed);
   g.textAlign = 'center';
   for (let b = b0; b <= b1; b++) {
-    const ks = Array.from({ length: n }, (_, i) => b * n + i), xs = ks.map(k => X(s.time(k)));
+    const ks = beatKeys(b, n), xs = ks.map(k => X(s.time(k)));
     const pos = ks.map(k => staffPos(s.target(k), hand)), up = mean(pos) < 4, dir = up ? -1 : 1;
     if (b % BEATS === 0) {
       const x = xs[0] - Math.min(1.6 * S, s.seg(b * n).step * speed / 2);
@@ -2565,21 +2595,15 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
     ks.forEach((k, i) => ledger(xs[i], pos[i]));
     const stem = drawGroup(g, { ks, xs, ys: pos.map(Y), end, dir, S, X, now });
     g.fillStyle = colors.ink;
-    g.font = `600 ${Math.max(11, Math.min(17, 0.8 * S))}px ${FONT}`;
+    g.font = `600 ${clamp(0.8 * S, 11, 17)}px ${FONT}`;
     ks.forEach((k, i) => {
       g.globalAlpha = faded(k, now) ? 0.3 : 1;
       g.fillText(s.target(k).finger, xs[i], line0 + (left ? ext.bottom + 0.9 : ext.top - 0.9) * S);
     });
     g.globalAlpha = 1;
-    if (tuplet) {
-      const mid = (stem[0] + stem.at(-1)) / 2;
-      g.fillStyle = colors.ink; g.font = `${1.3 * S}px ${FONT}`; g.fillText(tuplet, mid, bracket);
-      for (const [a, z] of [[stem[0], mid - 0.8 * S], [stem.at(-1), mid + 0.8 * S]]) {
-        line(g, a, bracket - dir * 0.45 * S, a, bracket, colors.ink2); line(g, a, bracket, z, bracket, colors.ink2);
-      }
-    }
+    if (tuplet) drawBracket(g, tuplet, stem[0], stem.at(-1), bracket, dir, S);
   }
-  for (const { k, dev, note, hollow } of strayHits(b0 * n, (Math.floor(b1) + 1) * n)) {
+  for (const { k, dev, note, hollow } of strayHits(b0 * n, (b1 + 1) * n)) {
     const target = s.target(k), x = X(s.time(k) + dev / 1000);
     const q = note === undefined || (note - target.midi) % 12 === 0 ? { staff: target.staff, sign: '' } : spell(foldKey(note, target.midi, run.range), key);
     ledger(x, q.staff - base);
@@ -2598,7 +2622,7 @@ function drawLane(now) {
   // Drei Schläge sichtbar, aber nie so schnell oder langsam, dass es unlesbar wird.
   // Ein Tempowechsel verschiebt den Maßstab weich.
   run.viewBeat += (60 / s.seg(s.indexAt(now)).bpm - run.viewBeat) * 0.04;
-  const seconds = Math.min(4, Math.max(2, 3 * run.viewBeat)) * (w < 700 ? 0.7 : 1);
+  const seconds = clamp(3 * run.viewBeat, 2, 4) * (w < 700 ? 0.7 : 1);
   const head = s.pattern ? 60 : 80, rest = h - head - (s.pattern ? 8 : 30);
   const laneH = Math.min(s.pattern ? 460 : 240, rest), top = head + (rest - laneH) / 2;
   const glow = Math.max(0, 1 - (t - run.levelAt) / 700);
@@ -2616,13 +2640,13 @@ function drawLane(now) {
     g.font = `600 ${s.pattern ? 48 : 64}px ${FONT}`;
     g.fillText(Math.max(1, beatNo + 1), nowX, top - (s.pattern ? 32 : 42));
   } else if (res && run.game) { // im Training zeigt nur die Note den Fehler, sonst stünde hier etwas anderes als im Rat darunter
-    g.globalAlpha = Math.max(0, Math.min(1, 2 - (t - res.at) / 500));
+    g.globalAlpha = clamp(2 - (t - res.at) / 500, 0, 1);
     g.font = `600 ${res.label === 'Perfekt' ? 38 : 30}px ${FONT}`;
     g.fillText(res.label, nowX, top - 32);
     g.globalAlpha = 1;
   }
 
-  const barNo = Math.max(1, Math.min(s.bars || Infinity, Math.floor(s.indexAt(now) / s.n / BEATS) + 1));
+  const barNo = clamp(Math.floor(s.indexAt(now) / s.n / BEATS) + 1, 1, s.bars || Infinity);
   setText('playTitle', `${run.title}, Takt ${barNo}${s.bars ? ` von ${s.bars}` : ''}`);
   if (!run.game) return;
   setText('hudStreak', p.streak);
@@ -2654,7 +2678,7 @@ function drawKeys(id, { lo, hi }, marks) {
     const label = marks.get(m);
     if (!label) continue;
     const r = Math.min(13, kw * 0.42), cx = x + kw / 2, cy = kh - r - 5;
-    g.fillStyle = black ? IVORY : EBONY; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    disc(g, cx, cy, r, black ? IVORY : EBONY);
     if (r < 11 && (black || r < 6 || label.length > 1)) continue;
     g.fillStyle = black ? EBONY : IVORY;
     g.font = `600 ${Math.round(label.length > 2 ? r * 0.95 : r * 1.25)}px ${FONT}`;
@@ -2702,7 +2726,7 @@ function groupEnds(ys, n, s, up) {
 function staffExtent(notes, n, hand) {
   let top = hand === 'left' ? 0 : -1.6, bottom = hand === 'left' ? 4 : 5.6;
   for (let b = 0; b < notes.length; b++) {
-    const pos = Array.from({ length: n }, (_, i) => staffPos(notes[(b * n + i) % notes.length], hand)), ys = pos.map(p => 4 - p / 2);
+    const pos = beatKeys(b, n).map(k => staffPos(notes[k % notes.length], hand)), ys = pos.map(p => 4 - p / 2);
     const { edge } = groupEnds(ys, n, 1, mean(pos) < 4);
     top = Math.min(top, edge, ...ys.map(y => y - 0.5)); bottom = Math.max(bottom, edge, ...ys.map(y => y + 0.5));
   }
@@ -2739,9 +2763,9 @@ function unitIcon(n) {
 }
 
 // Zeichen in Einheiten mit Linienabstand 10: [Pfad, Strichstärke], 0 heißt gefüllt. Schlüssel: oberste Linie bei 0.
-const dot = (x, y, r) => [`M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, 0];
-const TREBLE = [['M14 34C8 33 8 23 16 23C26 23 26 40 14 40C1 40-1 26 7 16C13 8 21 3 20-8C19.5-16 14-16 13-7C12.5 0 16 22 18 45C19 55 8 56 8 49', 2.3], dot(10.5, 48.5, 3)];
-const BASS = [['M2 11C1 3 7-1 13 0C21 1 23 8 21 15C19 24 11 31 1 35C10 28 15.5 21 16 12C16.3 5 14 2 11 2C7 2 5 4 4.5 7Z', 0], dot(5.5, 10, 3.6), dot(26, 5, 1.9), dot(26, 15, 1.9)];
+const glyphDot = (x, y, r) => [`M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, 0];
+const TREBLE = [['M14 34C8 33 8 23 16 23C26 23 26 40 14 40C1 40-1 26 7 16C13 8 21 3 20-8C19.5-16 14-16 13-7C12.5 0 16 22 18 45C19 55 8 56 8 49', 2.3], glyphDot(10.5, 48.5, 3)];
+const BASS = [['M2 11C1 3 7-1 13 0C21 1 23 8 21 15C19 24 11 31 1 35C10 28 15.5 21 16 12C16.3 5 14 2 11 2C7 2 5 4 4.5 7Z', 0], glyphDot(5.5, 10, 3.6), glyphDot(26, 5, 1.9), glyphDot(26, 15, 1.9)];
 const SIGNS = {
   '#': [['M-2-12V13M2.5-13V12', 1.2], ['M-5-2.5L5.5-6M-5 6L5.5 2.5', 2.8]],
   b: [['M-3-17V6C3 3 6-1 3.5-4C1.5-6-1.5-4-3-2', 1.6]],
@@ -2782,8 +2806,7 @@ function staffSvg(exercise, n, bars) {
       xs.push(x); ys.push(y(p)); pos.push(p);
       if (q) {
         fingers.push([x, q.finger]);
-        for (let l = -2; l >= p; l -= 2) body += svgLine(x - 10, y(l), x + 10, y(l), 1);
-        for (let l = 10; l <= p; l += 2) body += svgLine(x - 10, y(l), x + 10, y(l), 1);
+        for (const l of ledgerLines(p)) body += svgLine(x - 10, y(l), x + 10, y(l), 1);
       }
       x += gap;
     }
@@ -2819,85 +2842,98 @@ const fmtNum = n => n.toLocaleString('de-DE');
 
 let points = []; // für die Abfrage per Maus
 function drawTimeline() {
-  const { g, w, h } = prep($('timeline'));
-  const left = 48, top = 12, bottom = h - 24, pw = w - left;
-  const s = shown.session, tol = s.tolerance(settings.tol), max = scaleMax(s, tol, median([...s.hits.values()]));
-  const mid = (top + bottom) / 2;
+  const { g, w, h } = prep($('timeline')), top = 12, bottom = h - 24, mid = (top + bottom) / 2, pw = w - AXIS;
+  const s = shown.session, max = scaleMax(s, s.tolerance(settings.tol), median([...s.hits.values()]));
   const from = s.time(s.first) - s.step, to = s.time(s.last + 1);
-  const x = t => left + (t - from) / (to - from) * pw;
+  const view = {
+    g, s, w, h, top, bottom, mid,
+    X: t => AXIS + (t - from) / (to - from) * pw,
+    Y: d => mid + clamp(d, -max, max) / max * (bottom - top) / 2,
+    px: pw / (s.last - s.first + 2), // mittlerer Notenabstand
+    k0: Math.max(0, s.first - 1), k1: s.last + 1,
+  };
+  shadeSilence(view);
+  const place = shadeTolerance(view);
+  yAxis(g, w, top, bottom, max);
+
+  g.save(); g.beginPath(); g.rect(AXIS, 0, pw, h); g.clip();
+  g.textAlign = 'center';
+  drawGrid(view);
+  g.beginPath(); place.forEach(([x, y]) => g.lineTo(x, y));
+  g.setLineDash([6, 4]); g.strokeStyle = colors.in; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
+  points = drawStrokes(view);
+  g.restore();
+}
+function shadeSilence({ g, s, w, top, bottom, X }) {
   g.fillStyle = colors.ink2; g.globalAlpha = 0.22;
   for (let k = s.first; k <= s.last; k++) if (s.silent(k)) {
-    const a = Math.max(left, x(s.time(k - 0.5)));
-    g.fillRect(a, top, Math.min(w, x(s.time(k + 0.5))) - a + 0.5, bottom - top);
+    const a = Math.max(AXIS, X(s.time(k - 0.5)));
+    g.fillRect(a, top, Math.min(w, X(s.time(k + 0.5))) - a + 0.5, bottom - top);
   }
   g.globalAlpha = 1;
-  // Das Band liegt um den Klick, die Linie ist die eigene Lage. Bei der Tempo-Leiter wird es mit dem Tempo enger.
-  const placeLine = [], toY = d => mid + Math.max(-max, Math.min(max, d)) / max * (bottom - top) / 2;
-  let c = s.center(s.order[0]);
+}
+// Das Band liegt um den Klick. Bei der Tempo-Leiter wird es mit dem Tempo enger. Liefert die eigene Lage als Linie.
+function shadeTolerance({ g, s, w, X, Y }) {
+  const place = [];
+  let center = s.center(s.order[0]);
   g.fillStyle = colors.band;
   for (let k = s.first; k <= s.last; k++) {
-    if (s.hits.has(k)) c = s.center(k);
-    const a = k === s.first ? left : x((s.time(k - 1) + s.time(k)) / 2), z = k === s.last ? w : x((s.time(k) + s.time(k + 1)) / 2);
-    const bt = s.tolerance(settings.tol, k), y0 = toY(-bt), y1 = toY(bt);
-    g.fillRect(a, Math.min(y0, y1), z - a + 0.5, Math.abs(y1 - y0));
-    placeLine.push([a, toY(c)], [z, toY(c)]);
+    if (s.hits.has(k)) center = s.center(k);
+    const a = k === s.first ? AXIS : X((s.time(k - 1) + s.time(k)) / 2), z = k === s.last ? w : X((s.time(k) + s.time(k + 1)) / 2);
+    const tol = s.tolerance(settings.tol, k);
+    g.fillRect(a, Y(-tol), z - a + 0.5, Y(tol) - Y(-tol));
+    place.push([a, Y(center)], [z, Y(center)]);
   }
-  const y = yAxis(g, w, left, top, bottom, max);
-  points = [];
-  const k0 = Math.max(0, s.first - 1), k1 = s.last + 1;
-  const px = pw / (s.last - s.first + 2), barSteps = BEATS * s.n; // mittlerer Notenabstand
-
-  g.save(); g.beginPath(); g.rect(left, 0, pw, h); g.clip();
-  g.textAlign = 'center';
-  const labelEvery = Math.max(1, Math.ceil(34 / (px * barSteps)));
+  return place;
+}
+// Je dichter die Noten, desto weniger Linien. Beschriftet sind die Schläge oder, wenn es eng wird, die Takte.
+function drawGrid({ g, s, h, top, bottom, X, px, k0, k1 }) {
+  const barSteps = BEATS * s.n, labelEvery = Math.max(1, Math.ceil(34 / (px * barSteps)));
   for (let k = k0; k <= k1; k++) {
-    const isBar = k % barSteps === 0, isBeat = k % s.n === 0;
+    const isBar = k % barSteps === 0, isBeat = k % s.n === 0, x = X(s.time(k));
     if (!(isBar && px * barSteps > 5) && !(isBeat && px * s.n > 9) && px <= 7) continue;
-    line(g, x(s.time(k)), top, x(s.time(k)), bottom, isBeat ? colors.line2 : colors.line, isBar ? 2 : 1);
+    line(g, x, top, x, bottom, isBeat ? colors.line2 : colors.line, isBar ? 2 : 1);
     g.fillStyle = colors.ink2;
-    if (px * s.n > 26) { if (isBeat) g.fillText((k / s.n) % BEATS + 1, x(s.time(k)), h - 10); }
-    else if (isBar && (k / barSteps) % labelEvery === 0) g.fillText('T' + (k / barSteps + 1), x(s.time(k)), h - 10);
+    if (px * s.n > 26) { if (isBeat) g.fillText((k / s.n) % BEATS + 1, x, h - 10); }
+    else if (isBar && (k / barSteps) % labelEvery === 0) g.fillText('T' + (k / barSteps + 1), x, h - 10);
   }
-
-  g.beginPath(); placeLine.forEach(([a, b]) => g.lineTo(a, b));
-  g.setLineDash([6, 4]); g.strokeStyle = colors.in; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
-
-  const r = Math.max(2.5, Math.min(5, px * 0.38));
-  const clampY = d => y(Math.max(-max, Math.min(max, d)));
+}
+// Liefert je Raster Ort und Text für die Abfrage per Maus.
+function drawStrokes({ g, s, mid, X, Y, px, k0, k1 }) {
+  const found = [], r = clamp(px * 0.38, 2.5, 5), q = r * 0.8;
   for (let k = s.first; k <= s.last; k++) {
-    const d = s.hits.get(k), xx = x(s.time(k));
+    const d = s.hits.get(k), x = X(s.time(k));
     if (d === undefined) {
       g.strokeStyle = colors.ink2; g.lineWidth = 1.5;
-      g.strokeRect(xx - r * 0.8, mid - r * 0.8, r * 1.6, r * 1.6);
-      points.push({ x: xx, k, text: 'ausgelassen' });
+      g.strokeRect(x - q, mid - q, r * 1.6, r * 1.6);
+      found.push({ x, k, text: 'ausgelassen' });
       continue;
     }
     const inside = s.good(k, settings.tol), wrong = s.wrong.get(k);
-    g.beginPath(); g.arc(xx, clampY(d), inside ? r : r - 0.5, 0, 7);
-    g.fillStyle = inside ? colors.in : colors.surface; g.fill();
+    disc(g, x, Y(d), inside ? r : r - 0.5, inside ? colors.in : colors.surface);
     if (!inside) { g.strokeStyle = colors.out; g.lineWidth = 2; g.stroke(); }
-    points.push({ x: xx, k, text: fmtDev(d) + (wrong === undefined ? '' : `, ${noteName(wrong)} statt ${s.target(k).name}`) });
+    found.push({ x, k, text: fmtDev(d) + (wrong === undefined ? '' : `, ${noteName(wrong)} statt ${s.target(k).name}`) });
   }
   for (const e of s.extras) {
     if (e.k < k0 || e.k > k1) continue;
-    const xx = x(s.time(e.k) + e.dev / 1000), yy = clampY(e.dev), q = r * 0.8;
-    line(g, xx - q, yy - q, xx + q, yy + q, colors.ink2, 2);
-    line(g, xx + q, yy - q, xx - q, yy + q, colors.ink2, 2);
+    const x = X(s.time(e.k) + e.dev / 1000), y = Y(e.dev);
+    line(g, x - q, y - q, x + q, y + q, colors.ink2, 2);
+    line(g, x + q, y - q, x - q, y + q, colors.ink2, 2);
   }
-  g.restore();
+  return found;
 }
 
 function drawProfile(id, prof, tol) {
   const { g, w, h } = prep($(id));
-  const left = 48, top = 30, bottom = h - 24;
+  const top = 30, bottom = h - 24;
   const cnt = prof.length;
   let max = 20;
   for (const p of prof) if (p) max = Math.max(max, (Math.abs(p.mean) + p.sd) * 1.1);
-  const y = yAxis(g, w, left, top, bottom, max), zero = y(0);
-  const col = (w - left) / cnt, bw = Math.min(24, col * 0.5);
+  const y = yAxis(g, w, top, bottom, max), zero = y(0);
+  const col = (w - AXIS) / cnt, bw = Math.min(24, col * 0.5);
   g.textAlign = 'center';
   prof.forEach((p, i) => {
-    const cx = left + col * (i + 0.5);
+    const cx = AXIS + col * (i + 0.5);
     g.fillStyle = colors.ink2; g.fillText(i + 1, cx, h - 10);
     if (!p) return;
     const yy = y(p.mean), up = p.mean < 0, hh = Math.abs(yy - zero);
@@ -3000,9 +3036,9 @@ const setText = (id, text) => { if ($(id).textContent !== String(text)) $(id).te
 function drawBars(p, now) {
   if (run.lane) { // Fortschritt der Runde
     const done = p.s.indexAt(now) / p.barSteps;
-    return [...$('bars').children].forEach((el, i) => { el.firstChild.style.width = Math.max(0, Math.min(1, done - i)) * 100 + '%'; });
+    return [...$('bars').children].forEach((el, i) => { el.firstChild.style.width = clamp(done - i, 0, 1) * 100 + '%'; });
   }
-  const cur = Math.max(0, Math.min(p.bars.length, Math.floor((p.s.indexAt(now) + 0.5) / p.barSteps)));
+  const cur = clamp(Math.floor((p.s.indexAt(now) + 0.5) / p.barSteps), 0, p.bars.length);
   const page = Math.floor(cur / 8) * 8;
   [...$('bars').children].forEach((el, i) => {
     const b = page + i, bar = p.bars[b] || (b <= cur ? p.bar(b) : null);
@@ -3076,7 +3112,7 @@ for (const u of UNITS) {
   span.innerHTML = unitIcon(u.n); span.append(u.name);
 }
 function setBpm(v) {
-  settings.bpm = Math.max(30, Math.min(240, Math.round(v) || settings.bpm));
+  settings.bpm = clamp(Math.round(v) || settings.bpm, 30, 240);
   $('bpm').value = settings.bpm;
   save(); renderTask();
 }
@@ -3107,7 +3143,7 @@ $('volume').value = settings.volume;
 $('volume').oninput = e => { settings.volume = +e.target.value; save(); };
 $('sub').checked = settings.sub;
 $('sub').onchange = e => { settings.sub = e.target.checked; save(); renderTask(); };
-$('offset').onchange = e => setOffset(Math.max(-500, Math.min(500, Math.round(+e.target.value) || 0)));
+$('offset').onchange = e => setOffset(clamp(Math.round(+e.target.value) || 0, -500, 500));
 $('input').onchange = e => { settings.input = e.target.value; save(); showDevice(''); showOffset(); };
 $('connect').onclick = $('connect2').onclick = connectMidi;
 $('toPrefs').onclick = () => { say(''); show('prefs'); $('prefsTitle').focus(); };
