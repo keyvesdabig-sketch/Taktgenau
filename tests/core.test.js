@@ -27,7 +27,7 @@ test('exaktes Spiel ergibt null Abweichung in allen Einheiten und Tempi', () => 
 test('Vorzeichen und Betrag: früh negativ, spät positiv', () => {
   const early = make(); play(early, 16, () => -12); near(early.stats(20).mean, -12);
   const late = make(); play(late, 16, () => 25); near(late.stats(20).mean, 25);
-  assert.equal(late.stats(20).rate, 1); // gleichmäßig, die Lage zählt getrennt
+  assert.equal(late.stats(20).rate, 0); // gleichmäßig, aber neben dem Klick
 });
 
 test('Streuung ist die Stichproben-Standardabweichung', () => {
@@ -249,7 +249,7 @@ test('Takte: Anteil, sauber und Hinweise', () => {
   near(p.bars[2].fraction, 15 / 16);
   assert.deepEqual(hints, ['Sauberer Takt', '2 saubere Takte in Folge', '']);
   assert.deepEqual(live(make(), 16, () => -15).hints, ['Sauberer Takt']);
-  assert.deepEqual(live(make(), 16, () => -35).hints, ['Sauberer Takt']);
+  assert.deepEqual(live(make(), 16, () => -35).hints, ['']);
   assert.deepEqual(live(make(), 16, k => 15 + (k % 2 ? 25 : -25)).hints, ['']);
 });
 
@@ -276,17 +276,17 @@ test('Faktor steigt ab 8, 16 und 32 Treffern', () => {
 
 test('Punkte: Perfekt, Gut, Faktor und Meldung beim Stufenwechsel', () => {
   const s = make(), p = new Progress(s, 20), at = (k, d) => p.hit(s.add(s.time(k) + d / 1000));
-  assert.deepEqual(at(0, 9), { label: 'Perfekt', points: 100, factor: 1, up: false });
-  assert.deepEqual(at(1, -15), { label: 'Gut', points: 50, factor: 1, up: false });
+  assert.deepEqual(at(0, 9), { label: 'Perfekt', hit: true, points: 125, factor: 1, up: false });
+  assert.deepEqual(at(1, -15), { label: 'Gut', hit: true, points: 50, factor: 1, up: false });
   for (let k = 2; k < 7; k++) at(k, 0);
-  assert.deepEqual(at(7, 0), { label: 'Perfekt', points: 200, factor: 2, up: true });
+  assert.deepEqual(at(7, 0), { label: 'Perfekt', hit: true, points: 250, factor: 2, up: true });
   assert.equal(at(8, 0).up, false);
   const score = p.score;
-  assert.deepEqual(at(9, -30), { label: 'Vorgezogen', points: 0, factor: 1, up: false });
+  assert.deepEqual(at(9, -30), { label: 'Zu früh', hit: false, points: 0, factor: 1, up: false });
   assert.equal(at(9, 50).label, 'Zusätzlich');
-  assert.equal(at(10, 30).label, 'Verzögert');
+  assert.equal(at(10, 30).label, 'Zu spät');
   assert.equal(p.score, score);
-  assert.equal(at(11, 0).points, 100);
+  assert.equal(at(11, 0).points, 125);
 });
 
 test('Feste Runde: nach dem Ende zählt nichts mehr, Ränder zählen mit', () => {
@@ -460,38 +460,38 @@ test('Prüfrunde: stumme Takte und Urteil über die Kalibrierung', () => {
   assert.equal(compareTakes(rows(0, 1, 5), 12).verdict, 'few');
 });
 
-test('Getrennte Wertung: gleichmäßiges Spiel neben dem Klick', () => {
+test('Wertung nach Klick: gleichmäßiges Spiel daneben bringt nur den Bonus', () => {
   const s = make({ n: 1, bpm: 60 }); play(s, 32, k => -50 + noise(k, 8));
   const st = s.stats(20);
-  assert.equal(st.rate, 1); near(st.mean, -50, 2);
-  assert.match(summarize(st), /^Gleichmäßig, aber (49|50|51) ms vor dem Klick\.$/);
-  // Punkte ja, Perfekt nur nah am Klick
-  const p = new Progress(s, 20), r = p.hit({ k: 20, dev: s.hits.get(20) });
-  assert.equal(r.label, 'Gut');
+  assert.equal(st.rate, 0); assert.equal(st.even, 1); near(st.mean, -50, 2);
+  assert.match(summarize(st), /^(49|50|51) ms vor dem Klick, aber gleichmäßig\.$/);
+  const steady = live(make(), 16, () => -35).p;
+  assert.equal(steady.best, 0); assert.equal(steady.score, 16 * 25);
+  assert.equal(suggestTempo(st, 60).bpm, 60); assert.match(suggestTempo(st, 60).text, /etwas später/);
   assert.deepEqual([4, -10, 11, -30, 31].map(placeName), ['auf dem Klick', 'auf dem Klick', 'etwas spät', 'etwas früh', 'deutlich spät']);
 });
 
-test('Getrennte Wertung: ungleichmäßiges Spiel auf dem Klick bleibt schwach', () => {
+test('Wertung nach Klick: im Mittel auf dem Klick reicht nicht', () => {
   const s = make({ n: 1, bpm: 60 }); play(s, 32, k => k % 2 ? 40 : -40);
   assert.ok(s.stats(20).rate < 0.2);
-  assert.match(summarize(s.stats(20)), /^Noch ungleichmäßig, aber im Mittel auf dem Klick/);
+  assert.match(summarize(s.stats(20)), /^Im Mittel auf dem Klick, aber noch ungleichmäßig/);
 });
 
-test('Lage: Ausrutscher verschieben sie kaum, einer Verlagerung folgt sie, Doppelanschläge richten sich nach ihr', () => {
+test('Lage: Ausrutscher verschieben sie kaum, einer Verlagerung folgt sie, bei Doppelanschlägen zählt der nähere am Klick', () => {
   const s = make({ n: 1, bpm: 60 }); play(s, 40, k => k === 10 ? 150 : k < 20 ? -50 : -20);
   near(s.center(11), -50); near(s.center(39), -20); near(s.center(0), -50);
-  assert.equal(s.good(10, 20), false); assert.equal(s.good(11, 20), true);
+  assert.equal(s.even(10, 20), false); assert.equal(s.even(11, 20), true); assert.equal(s.good(11, 20), false);
   const d = make({ n: 1, bpm: 60 }); play(d, 8, () => -50);
   d.add(d.time(8) - 0.05); d.add(d.time(8) - 0.01);
-  near(d.hits.get(8), -50);
+  near(d.hits.get(8), -10);
   const fast = make({ n: 8, bpm: 240 }); play(fast, 32, () => -14);
   near(fast.place(), -31.25 * 0.35);
 });
 
-test('Tempo-Leiter steigt auch bei gleichmäßigem Spiel vor dem Klick', () => {
+test('Tempo-Leiter steigt nur bei Spiel auf dem Klick', () => {
   const s = make({ n: 1, bpm: 60 }), l = new Ladder(s, 20, 5);
   play(s, 12, () => -50);
-  assert.equal(l.advance(s.time(12)).passed, true);
+  assert.equal(l.advance(s.time(12)).passed, false);
 });
 
 test('Klickarten: Schläge, Pausen und voller Einzähler', () => {
@@ -599,4 +599,12 @@ test('Stummes Mikrofon gilt nicht als gehörter Klick', () => {
   const live = new LiveCompare(1, 0, template, 48000, (from, to) => new Float32Array(Math.round((to - from) * 48000)));
   live.listen(20);
   assert.equal(live.click, null);
+});
+
+test('Wertung nach Klick: Korrektur zum Klick zählt, gleichmäßiges Abdriften hält nur die Serie', () => {
+  const back = live(make(), 48, k => k < 32 ? -18 : 2).p;
+  assert.equal(back.best, 48); // der Sprung zurück zum Klick kostet nichts
+  const away = live(make(), 48, k => k < 16 ? 0 : k < 32 ? -15 : k < 40 ? -22 : 0).p;
+  assert.equal(away.best, 40); // acht Schläge knapp daneben: keine Treffer, aber auch kein Abbruch
+  assert.equal(live(make(), 48, k => k < 32 ? 0 : -40).p.streak, 0);
 });

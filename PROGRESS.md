@@ -27,7 +27,7 @@ Geplantes steht in `ROADMAP.md`.
 - Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Klickart mit Unterteilung
 - Einstellungen auf eigener Seite: Keyboard (Eingang, Kalibrierung, Prüfrunde, Versatz von Hand), Klang, Wertung
 - Zwei Modi: „Treffer in Folge“ (früher „Serie“; Treffer in Folge, Skala, Taktfelder) und „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
-- Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um die eigene Lage. Unter dem Blatt steht der Fortschritt der Runde je Takt.
+- Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um den Klick. Unter dem Blatt steht der Fortschritt der Runde je Takt.
 - Runden mit 8 oder 16 Takten oder endlos
 - Tempo-Leiter (auf der Startseite „Tempoänderung: steigend“, ab Werk aus): läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
@@ -47,10 +47,10 @@ Geplantes steht in `ROADMAP.md`.
 - Jeder Anschlag gehört zum nächsten Rasterpunkt. Fast gleichzeitige Töne zählen als ein Anschlag.
 - Gewertet wird vom ersten bis zum letzten Anschlag, Pausen am Rand zählen nicht. Ausnahme: Eine zu Ende gespielte Runde wird ganz gewertet.
 - Die Toleranz ist auf ein Viertel des Notenabstands begrenzt.
-- Tempovorschlag: ab 90 % Treffern 5 BPM schneller, unter 70 % 5 BPM langsamer, erst ab 16 Noten.
-- Getrennte Wertung: Treffer, Serie, Sterne und Tempo-Leiter hängen an der Gleichmäßigkeit, also am Abstand zur eigenen Lage (Median der letzten 16 Anschläge, höchstens 35 % des Notenabstands). Die ersten Anschläge (ein Takt, höchstens 8) werden an ihrem gemeinsamen Median gemessen. Die Lage zum Klick wird einzeln gemeldet: bis 10 ms „auf dem Klick“, bis 30 ms „etwas“, darüber „deutlich“.
-- Punkte: Perfekt 100 (innere Hälfte der Toleranz, sowohl zur eigenen Lage als auch zum Klick), Gut 50, mal Faktor (×2 ab 8, ×3 ab 16, ×4 ab 32 Treffern in Folge).
-- Rekord je Einheit, Tempo, Toleranz und Rundenlänge, nur für vollständige Runden. Rekorde der getrennten Wertung haben den Vorsatz „g|“, die alten bleiben gespeichert, werden aber nicht mehr angezeigt.
+- Tempovorschlag: ab 90 % Treffern 5 BPM schneller, unter 70 % 5 BPM langsamer, erst ab 16 Noten. Wer gleichmäßig, aber neben dem Klick spielt, soll beim Tempo bleiben und früher oder später spielen.
+- Wertung nach Klick (seit 30.12.2026, ersetzt die getrennte Wertung nach Gleichmäßigkeit): Spielen nach dem Klick ist der Kern. Treffer, Serie, Sterne, Rekorde und Tempo-Leiter hängen am Abstand zum Klick. Die eigene Lage (Median der letzten 16 Anschläge, höchstens 35 % des Notenabstands; die ersten Anschläge, ein Takt oder höchstens 8, an ihrem gemeinsamen Median) bringt nur Bonus. Anlass: Wer sich zum Klick hin korrigierte, bekam dafür Fehler. Lage zum Klick in Worten: bis 10 ms „auf dem Klick“, bis 30 ms „etwas“, darüber „deutlich“.
+- Punkte: Perfekt 100 (innere Hälfte der Toleranz zum Klick), Gut 50, dazu 25 Bonus, wenn der Anschlag höchstens die halbe Toleranz von der eigenen Lage entfernt ist, alles mal Faktor (×2 ab 8, ×3 ab 16, ×4 ab 32 Treffern in Folge). Neben dem Klick, aber gleichmäßig: kein Treffer, 25 Punkte ohne Faktor, und die Serie bleibt stehen, statt abzubrechen.
+- Rekord je Einheit, Tempo, Toleranz und Rundenlänge, nur für vollständige Runden. Rekorde der Wertung nach Klick haben den Vorsatz „k|“. Die älteren (ohne Vorsatz und „g|“) bleiben gespeichert, werden aber nicht mehr angezeigt.
 - Sterne ab 70, 85 und 95 % Treffern.
 - Belohnungstöne nur bei höherem Faktor und Rekord, weich und auf den nächsten Schlag gelegt, damit sie das Metronom nicht stören.
 - Während des Spielens sind keine Einstellungen und keine Millisekunden zu sehen (außer beim Kalibrieren).
@@ -84,7 +84,7 @@ Geplantes steht in `ROADMAP.md`.
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
 - [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.
 - [x] Zu frühe Anschläge geklärt: Die Prüfrunde am Nektar Panorama T6 mit Focusrite Scarlett 2i2 zeigt 3,1 ms ± 0,7 Unterschied zwischen Programm und Aufnahme. Die Kalibrierung stimmt, das Spiel liegt rund 50 ms vor dem Klick (Streuung rund 40 ms).
-- [ ] Getrennte Wertung mit echtem Spiel prüfen: Passen die Grenzen, und ist die Anzeige der eigenen Lage verständlich?
+- [ ] Wertung nach Klick mit echtem Spiel prüfen: Passen Toleranz und Bonus? Erste Runde am Drum-Pad noch mit alter Wertung: Achtel bei 100 BPM, im Mittel 15 ms vor dem Klick, Streuung 13 ms.
 - [ ] Computertastatur, Maus und Mikrofon am echten Gerät testen (bisher nur simuliert), beim Mikrofon vor allem Empfindlichkeit und ob der Versatz nach einem Neustart gleich bleibt
 - [ ] Tempo-Leiter, Klaviermodus und Klaviatur mit echtem Keyboard testen
 - [ ] Klick mit Pausen mit echtem Spiel prüfen: Ist das Ergebnis bei der eigenen Streuung oft genug eindeutig? (bisher nur simuliert)

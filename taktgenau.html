@@ -465,11 +465,12 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div class="panelHead"><span id="readout"></span></div>
       <canvas id="timeline" role="img" aria-label="Abweichung jedes Anschlags in Millisekunden"></canvas>
       <div class="legend">
-        <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>gleichmäßig</span>
+        <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>Treffer</span>
         <span><svg><circle cx="6" cy="6" r="4" fill="none" stroke="var(--out)" stroke-width="2"/></svg><span id="outLabel"></span></span>
         <span><svg><rect x="2" y="2" width="8" height="8" fill="none" stroke="var(--ink2)" stroke-width="1.5"/></svg>ausgelassen</span>
         <span><svg><path d="M2 2L10 10M10 2L2 10" stroke="var(--ink2)" stroke-width="2"/></svg>zusätzlich</span>
-        <span><svg><path d="M0 6H12" stroke="var(--in)" stroke-width="2" stroke-dasharray="4 3"/></svg>deine Lage, Band: Toleranz</span>
+        <span><svg><path d="M0 6H12" stroke="var(--in)" stroke-width="2" stroke-dasharray="4 3"/></svg>deine Lage</span>
+        <span><svg><rect width="12" height="12" fill="var(--band)"/></svg>Toleranz um den Klick</span>
         <span id="silentLegend"><svg><rect width="12" height="12" fill="var(--ink2)" opacity=".22"/></svg>Klick stumm</span>
       </div>
     </div>
@@ -493,6 +494,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <dl>
           <div><dt>Mittlere Abweichung</dt><dd id="kMean"></dd></div>
           <div><dt>Streuung</dt><dd id="kSd"></dd></div>
+          <div><dt>Gleichmäßig</dt><dd id="kEven"></dd></div>
           <div><dt>Ausgelassen</dt><dd id="kMiss"></dd></div>
           <div><dt>Zusätzlich</dt><dd id="kExtra"></dd></div>
           <div id="wrongRow"><dt>Falsche Töne</dt><dd id="kWrong"></dd></div>
@@ -537,8 +539,7 @@ const median = a => {
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
 };
 
-// Gewertet wird die Gleichmäßigkeit: Abstand zur eigenen Lage, dem Median der letzten Anschläge.
-// Wie weit diese Lage vom Klick entfernt ist, wird getrennt davon gemeldet.
+// Gewertet wird der Abstand zum Klick. Die eigene Lage, der Median der letzten Anschläge, bringt nur Bonuspunkte.
 const PLACE_WINDOW = 16, PLACE_ON = 10, PLACE_FAR = 30;
 function placeState(ms) {
   const r = Math.round(Math.abs(ms));
@@ -609,9 +610,9 @@ class Session {
   // Die ersten Anschläge werden an ihrem gemeinsamen Median gemessen.
   center(k) { return this.centers.get(k) ?? this.clampPlace(median(this.order.slice(0, this.warm).map(i => this.hits.get(i)))); }
   even(k, tolMs) { return Math.abs(this.hits.get(k) - this.center(k)) <= this.tolerance(tolMs, k); }
-  // Treffer: gleichmäßig und, falls Töne vorgegeben sind, die richtige Taste.
+  // Treffer: nah am Klick und, falls Töne vorgegeben sind, die richtige Taste.
   good(k, tolMs) {
-    return this.hits.has(k) && !this.wrong.has(k) && this.even(k, tolMs);
+    return this.hits.has(k) && !this.wrong.has(k) && Math.abs(this.hits.get(k)) <= this.tolerance(tolMs, k);
   }
 
   add(rawTime, note) {
@@ -621,7 +622,7 @@ class Session {
     if (k < 0 || k >= this.limit) return null; // Einzähler oder nach Rundenende
     const dev = (t - this.time(k)) * 1000;
     const old = this.hits.get(k), place = this.place(k);
-    if (old === undefined || Math.abs(dev - place) < Math.abs(old - place)) {
+    if (old === undefined || Math.abs(dev) < Math.abs(old)) {
       if (old !== undefined) this.extras.push({ k, dev: old, note: this.wrong.get(k) });
       this.hits.set(k, dev);
       if (old === undefined) {
@@ -749,9 +750,9 @@ function summarize(st) {
   if (!st) return 'Keine Anschläge aufgezeichnet.';
   if (st.unreliable) return 'Die Anschläge streuen so stark, dass sie sich dem Raster nicht sicher zuordnen lassen. Wähle ein langsameres Tempo oder kalibriere neu.';
   const off = Math.round(Math.abs(st.mean)), on = off <= PLACE_ON, steady = st.even >= 0.7;
-  const parts = [(st.even >= 0.85 ? 'Gleichmäßig' : steady ? 'Meist gleichmäßig' : 'Noch ungleichmäßig')
-    + (on === steady ? ' und ' : ', aber ') + (steady ? '' : 'im Mittel ')
-    + (on ? 'auf dem Klick.' : `${off} ms ${st.mean < 0 ? 'vor' : 'hinter'} dem Klick.`)];
+  const place = on ? 'auf dem Klick' : `${off} ms ${st.mean < 0 ? 'vor' : 'hinter'} dem Klick`;
+  const parts = [(steady ? place[0].toUpperCase() + place.slice(1) : 'Im Mittel ' + place) + (on === steady ? ' und ' : ', aber ')
+    + (st.even >= 0.85 ? 'gleichmäßig.' : steady ? 'meist gleichmäßig.' : 'noch ungleichmäßig.')];
   const byFinger = st.fingers?.length > 0, groups = byFinger ? st.fingers : st.profile;
   let worst = null;
   if (groups.length > 1) groups.forEach((p, i) => {
@@ -818,6 +819,7 @@ function updateRecord(records, key, score) {
 }
 
 // Live-Fortschritt: Serie, Takte und kurze Hinweise.
+const EVEN_BONUS = 25;
 class Progress {
   constructor(session, tolMs) {
     this.s = session; this.tolMs = tolMs;
@@ -836,11 +838,13 @@ class Progress {
   hit(r) {
     if (this.lastK !== null && r.k > this.lastK + 1) this.breakStreak();
     this.lastK = Math.max(this.lastK ?? 0, r.k);
-    const diff = r.dev - this.s.center(r.k); // Abstand zur eigenen Lage
-    const miss = r.extra || r.replaced ? 'Zusätzlich' : r.wrong ? 'Falscher Ton' : Math.abs(diff) > this.tol ? (diff < 0 ? 'Vorgezogen' : 'Verzögert') : null;
-    if (miss) {
-      this.breakStreak();
-      return { label: miss, points: 0, factor: 1, up: false };
+    const off = Math.abs(r.dev), even = Math.abs(r.dev - this.s.center(r.k)) <= this.tol / 2; // nah an der eigenen Lage
+    const slip = r.extra || r.replaced ? 'Zusätzlich' : r.wrong ? 'Falscher Ton' : null;
+    if (slip || off > this.tol) {
+      // Neben dem Klick, aber gleichmäßig: kein Treffer, die Serie hält, und es gibt den Bonus.
+      const bonus = !slip && even ? EVEN_BONUS : 0;
+      if (bonus) this.score += bonus; else this.breakStreak();
+      return { label: slip ?? (r.dev < 0 ? 'Zu früh' : 'Zu spät'), hit: false, points: bonus, factor: factorFor(this.streak), up: false };
     }
     const before = factorFor(this.streak);
     this.streak++;
@@ -848,11 +852,10 @@ class Progress {
       this.best = this.streak;
       if (this.toBeat >= 8 && this.streak === this.toBeat + 1) this.record = true;
     }
-    const perfect = Math.max(Math.abs(diff), Math.abs(r.dev)) <= this.tol / 2, // gleichmäßig und auf dem Klick
-      factor = factorFor(this.streak);
-    const points = (perfect ? 100 : 50) * factor;
+    const perfect = off <= this.tol / 2, factor = factorFor(this.streak);
+    const points = ((perfect ? 100 : 50) + (even ? EVEN_BONUS : 0)) * factor;
     this.score += points;
-    return { label: perfect ? 'Perfekt' : 'Gut', points, factor, up: factor > before };
+    return { label: perfect ? 'Perfekt' : 'Gut', hit: true, points, factor, up: factor > before };
   }
 
   bar(b) {
@@ -895,6 +898,8 @@ class Progress {
 function suggestTempo(st, bpm) {
   if (st.expected < 16) return { bpm, text: 'Spiele etwas länger, dann bekommst du einen Tempovorschlag.' };
   const pct = Math.round(st.rate * 100);
+  // Wer gleichmäßig neben dem Klick spielt, braucht kein anderes Tempo.
+  if (pct < 90 && st.even >= 0.85 && Math.abs(st.mean) > PLACE_ON) return { bpm, text: `Bleib bei diesem Tempo und spiel etwas ${st.mean < 0 ? 'später' : 'früher'}.` };
   const next = Math.max(30, Math.min(240, bpm + (st.unreliable || pct < 70 ? -5 : pct >= 90 ? 5 : 0)));
   const text = next > bpm ? 'Das sitzt. Probier es etwas schneller.'
     : next < bpm ? 'Etwas langsamer wird es sicherer.'
@@ -1316,8 +1321,8 @@ async function start(mode) {
 const roundBars = () => settings.ladder ? 0 : settings.bars;
 const currentExercise = () => settings.instrument === 'klavier' ? buildExercise(settings.exercise, settings.key, settings.hand) : null;
 // Vorsatz, weil Rekorde der früheren Wertung nach Klickabstand nicht vergleichbar sind.
-const currentKey = () => 'g|' + recordKey(settings.n, settings.bpm, settings.tol, settings.bars, currentExercise()?.id, clickKind());
-const ladderKey = () => 'g|' + recordKey(settings.n, 'leiter', settings.tol, 0, currentExercise()?.id, clickKind());
+const currentKey = () => 'k|' + recordKey(settings.n, settings.bpm, settings.tol, settings.bars, currentExercise()?.id, clickKind());
+const ladderKey = () => 'k|' + recordKey(settings.n, 'leiter', settings.tol, 0, currentExercise()?.id, clickKind());
 const beatAt = now => Math.floor(run.session.indexAt(now) / run.session.n) + BEATS; // zählt ab dem Einzähler
 const setLevel = factor => $('play').style.setProperty('--level', `var(--l${factor})`);
 
@@ -1942,7 +1947,7 @@ function register(t, note) {
   run.cal?.add(r);
   const result = run.progress?.hit(r);
   if (run.lane) onResult(r, result);
-  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok: result?.points > 0 });
+  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok: result?.hit });
   if (run.recent.length > 12) run.recent.shift();
 }
 
@@ -1960,9 +1965,9 @@ const nextTarget = now => {
 function onResult(r, result) {
   const at = performance.now();
   run.result = { ...result, at };
-  if (!r.extra) run.marks.set(r.k, { at, factor: result.factor, ok: result.points > 0, perfect: result.label === 'Perfekt' });
+  if (!r.extra) run.marks.set(r.k, { at, factor: result.factor, ok: result.hit, perfect: result.label === 'Perfekt' });
   const press = run.presses.get(run.lastPress);
-  if (press) press.color ??= result.points ? 'l' + result.factor : 'line2';
+  if (press) press.color ??= result.hit ? 'l' + result.factor : 'line2';
   setLevel(result.factor);
   if (result.up) { run.levelAt = at; reward(result.factor); }
   if (run.record && !run.recordBeaten && run.progress.score > run.record) {
@@ -2113,7 +2118,7 @@ function strayHits(from, to) {
 }
 
 // Ziele fahren von rechts auf die Jetzt-Linie zu, Anschläge wandern im selben Zeitmaßstab weiter.
-// Nur Rhythmus: laufende Noten auf einer Linie. Dahinter liegt blass die Toleranz um die eigene Lage.
+// Nur Rhythmus: laufende Noten auf einer Linie. Dahinter liegt blass die Toleranz um den Klick.
 function drawRhythmLane(g, w, top, laneH, now, seconds) {
   const s = run.session, n = s.n, tol = run.progress.tol, t = performance.now();
   const speed = w / seconds, nowX = w / 3, X = time => nowX + (time - now) * speed;
@@ -2123,9 +2128,8 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
   const lastBeat = (s.limit - 1) / n;
   const b0 = Math.max(0, Math.floor(s.indexAt(now - nowX / speed) / n) - 1), b1 = Math.min(lastBeat, s.indexAt(now + (w - nowX) / speed) / n + 1);
   const from = b0 * n, to = (Math.floor(b1) + 1) * n;
-  // Der Strich steht auf dem Klick, das Band um die eigene Lage.
   for (let k = from; k < to && k < s.limit; k++) {
-    const dev = s.hits.get(k), mark = run.marks.get(k), bx = X(s.time(k) + (dev === undefined ? run.viewPlace : s.center(k)) / 1000);
+    const mark = run.marks.get(k), bx = X(s.time(k));
     g.fillStyle = colors.band; g.fillRect(bx - tw, bandTop, 2 * tw, bandH);
     if (mark?.ok) {
       g.globalAlpha = 0.12 + 0.5 * Math.max(0, 1 - (t - mark.at) / 350);
@@ -2450,14 +2454,14 @@ function drawTimeline() {
     g.fillRect(a, top, Math.min(w, x(s.time(k + 0.5))) - a + 0.5, bottom - top);
   }
   g.globalAlpha = 1;
-  // Das Band folgt der eigenen Lage. Bei der Tempo-Leiter wird es mit dem Tempo enger.
+  // Das Band liegt um den Klick, die Linie ist die eigene Lage. Bei der Tempo-Leiter wird es mit dem Tempo enger.
   const placeLine = [], toY = d => mid + Math.max(-max, Math.min(max, d)) / max * (bottom - top) / 2;
   let c = s.center(s.order[0]);
   g.fillStyle = colors.band;
   for (let k = s.first; k <= s.last; k++) {
     if (s.hits.has(k)) c = s.center(k);
     const a = k === s.first ? left : x((s.time(k - 1) + s.time(k)) / 2), z = k === s.last ? w : x((s.time(k) + s.time(k + 1)) / 2);
-    const bt = s.tolerance(settings.tol, k), y0 = toY(c - bt), y1 = toY(c + bt);
+    const bt = s.tolerance(settings.tol, k), y0 = toY(-bt), y1 = toY(bt);
     g.fillRect(a, Math.min(y0, y1), z - a + 0.5, Math.abs(y1 - y0));
     placeLine.push([a, toY(c)], [z, toY(c)]);
   }
@@ -2558,7 +2562,7 @@ function renderReview() {
   // Bei schnellen Noten wird die Toleranz auf ein Viertel des Rasterschritts begrenzt.
   $('kPlace').textContent = m + ' ms';
   $('kPlaceLabel').textContent = placeName(st.mean);
-  $('kRateLabel').textContent = `gleichmäßig${shown.pattern ? ' und richtig' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
+  $('kRateLabel').textContent = `Treffer${shown.pattern ? ' mit richtigem Ton' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
   $('kBest').textContent = bestShown;
   renderDrift(shown.drift());
   const stars = st.expected < 16 ? 0 : starsFor(st.rate);
@@ -2573,6 +2577,7 @@ function renderReview() {
   }
   setKpi('kMean', m, m === 0 ? 'ms' : `ms zu ${st.mean < 0 ? 'früh' : 'spät'}`);
   setKpi('kSd', '± ' + Math.round(st.sd), 'ms');
+  setKpi('kEven', Math.round(st.even * 100), '%');
   setKpi('kMiss', st.missed, `von ${st.expected}`);
   setKpi('kExtra', st.extra);
   const pitched = !!shown.pattern;
