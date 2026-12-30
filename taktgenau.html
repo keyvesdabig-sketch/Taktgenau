@@ -113,6 +113,7 @@ canvas { display: block; width: 100%; }
 /* Gerät und Klang */
 #prefs { max-width: 720px; margin: 0 auto; }
 #prefs .panel, #prefsMessage { margin-bottom: 14px; }
+#prefsMessage + .panel { border-top: 0; padding-top: 4px; }
 .field { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 10px; margin: 12px 0; }
 #prefs .panel .field:last-child { margin-bottom: 0; }
 .field > .name { color: var(--ink2); font-size: 15px; }
@@ -153,7 +154,7 @@ canvas { display: block; width: 100%; }
 #bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 #bars div { position: relative; height: 48px; overflow: hidden; border: 1px solid var(--line2); }
 #bars div.now { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-#bars i { position: absolute; inset: auto 0 0 0; height: 0; background: var(--go); opacity: .55; }
+#bars i { position: absolute; inset: auto 0 0 0; height: 0; background: var(--in); opacity: .55; }
 #bars div.clean i { opacity: 1; }
 #bars div.clean { animation: clean .7s ease-out; }
 /* Mit laufenden Noten: nur der Fortschritt der Runde */
@@ -182,24 +183,28 @@ canvas { display: block; width: 100%; }
 
 /* Kalibrierung und Prüfrunde */
 #cal { max-width: 640px; margin: 8vh auto 0; }
-#calBig { font-size: 96px; font-weight: 600; line-height: 1.1; }
-#calBig small { font-size: 28px; font-weight: 400; color: var(--ink2); }
+#calTitle, #benchTitle, #checkTitle { font-size: 40px; font-weight: 400; line-height: 1.15; }
+#calBig { font: 700 96px/1.1 var(--serif); }
+#calBig small { font: italic 400 30px var(--serif); color: var(--ink2); }
 #calText { font-size: 20px; margin: 8px 0 24px; }
 #checkText { font-size: 18px; margin: 8px 0 14px; max-width: 44em; }
 #checkActions { margin-bottom: 20px; }
 #wave { height: 200px; margin: 8px 0; }
 #waveValues { margin-left: auto; }
-.hits { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.hits { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.hits thead th { border-bottom-color: var(--ink); }
 .hits th, .hits td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
 .hits th { color: var(--ink2); font-size: 14px; }
 .hits th:first-child, .hits td:first-child { text-align: left; }
 .hits + p { color: var(--ink2); font-size: 14px; margin-top: 8px; }
 #benchText { font-size: 18px; margin: 8px 0 14px; max-width: 44em; min-height: 50px; }
-#benchNow { margin: 0 0 8px; }
-#benchNow > div { min-width: 170px; }
+#benchNow { margin: 0 0 12px; border-top: 0; padding-top: 0; }
+#benchActions { margin-bottom: 14px; }
 #benchPlot { height: 230px; }
 #history .panel { margin-bottom: 14px; }
-#historyNote { font-size: 18px; margin: 10px 0; }
+#history .controls { margin-top: 14px; gap: 12px 24px; }
+#history .result { border-bottom: 0; padding-bottom: 0; }
+#historyNote { font: italic 400 21px/1.35 var(--serif); margin: 14px 0; }
 #historyNote:empty { display: none; }
 #historyFirst { margin: 14px 0; }
 #historyInfo { color: var(--ink2); font-size: 14px; margin-top: 10px; }
@@ -251,7 +256,7 @@ dl div { display: flex; justify-content: space-between; align-items: baseline; g
 dl div:last-child { border: 0; }
 dt { color: var(--ink2); }
 dd { margin: 0; font: 700 23px/1.2 var(--serif); text-align: right; }
-dd small { font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink2); }
+dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink2); }
 
 @media (max-width: 760px) {
   main { padding: 12px; }
@@ -285,7 +290,6 @@ dd small { font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sa
   #setup, #review { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   #message { scroll-margin-bottom: 90px; }
   .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .seg span { padding: 9px 12px; }
   .playHead { grid-template-columns: 1fr auto; padding-bottom: 8px; }
   #playTitle { font-size: 21px; }
   #playBar { font-size: 18px; }
@@ -302,6 +306,7 @@ dd small { font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sa
   #hud b { font-size: 34px; }
   #recordBox { width: 100%; }
   #stop { width: 100%; }
+  #calTitle, #benchTitle, #checkTitle { font-size: 30px; }
   #historyTable, #historyTable th { font-size: 13px; }
   #historyTable :is(th, td):nth-child(2) { padding-left: 6px; }
   #historyTable :is(th, td):nth-child(6) { display: none; } /* Streuung steht im Bild darüber */
