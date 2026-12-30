@@ -22,7 +22,8 @@ Geplantes steht in `ROADMAP.md`.
 - Kalibrierung per Mikrofon: misst Klick und Tastengeräusch in derselben Aufnahme, ohne dass man im Takt spielen muss; wird vor dem ersten Start angeboten
 - Ersatz ohne Mikrofon: zum Klick spielen, endet, sobald der Wert genau genug ist, mit Gegentest
 - Prüfrunde: 8 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild und Anhören
-- Ansichten: Startseite, Spielen, Auswertung, Einstellungen, dazu Kalibrierung und Prüfrunde
+- Live-Vergleich von MIDI und Audio (Einstellungen, Kalibrierung): zeigt je Schlag die Abweichung vom Klick laut MIDI und laut Aufnahme, dazu Unterschied, Verlauf und Mittelwerte; gedacht für ein Drum-Pad
+- Ansichten: Startseite, Spielen, Auswertung, Einstellungen, dazu Kalibrierung, Prüfrunde und Live-Vergleich
 - Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Klickart mit Unterteilung
 - Einstellungen auf eigener Seite: Keyboard (Eingang, Kalibrierung, Prüfrunde, Versatz von Hand), Klang, Wertung
 - Zwei Modi: „Treffer in Folge“ (früher „Serie“; Treffer in Folge, Skala, Taktfelder) und „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
@@ -55,6 +56,7 @@ Geplantes steht in `ROADMAP.md`.
 - Während des Spielens sind keine Einstellungen und keine Millisekunden zu sehen (außer beim Kalibrieren).
 - Mikrofonmessung: 8 Klicks, 10 Anschläge, 4 Klicks als Gegenprobe. Versatz = Klickverzögerung + (MIDI-Zeit − Zeit des Geräuschs); die Latenz des Mikrofons hebt sich dabei auf, die persönliche Neigung spielt keine Rolle. Weicht die Gegenprobe um mehr als 5 ms ab, gilt die Messung nicht. Die Aufnahme bleibt im Arbeitsspeicher. Das Ergebnis zeigt Klick- und Tastenwert einzeln mit Streuung.
 - Prüfrunde: In jedem zweiten Takt schweigt der Klick, nur diese Anschläge werden verglichen. Bis 5 ms Unterschied gilt die Kalibrierung als richtig, sonst schlägt das Programm einen Versatz vor. Das Mikrofon ist dabei an; ob Windows die Tonausgabe ohne Mikrofon anders verzögert, zeigt sie nicht.
+- Live-Vergleich: Schläge im Sekundentakt, der Klick klingt nur auf jedem zweiten. Verglichen werden die Schläge dazwischen, weil sich auf dem Klick beide Geräusche überdecken; die Mitte errechnet sich aus den Klicks. Dauer höchstens 85 s, ab 6 Schlägen gibt es ein Urteil mit denselben Grenzen wie in der Prüfrunde. Der Versatz ändert sich nur per Knopf.
 - Bluetooth-Kopfhörer: Messung ohne Mikrofon, weil Windows mit aktivem Mikrofon oft den Klangmodus und damit die Verzögerung ändert.
 - Das Aufnahmemodul ist als data-URL eingebettet, weil Browser blob-URLs bei file:// ablehnen.
 - Kalibrierung ohne Mikrofon: 4 Anschläge zum Einschwingen, dann Mittelwert ohne Ausreißer, bis der Standardfehler höchstens 2,5 ms beträgt (mindestens 10 Werte, Schluss nach 40 Anschlägen). Gegentest mit 8 Schlägen, bestätigt bis 10 ms Abweichung. Gerätelatenz und persönliche Neigung, vor oder nach dem Klick zu spielen, lassen sich per MIDI nicht trennen.
@@ -77,6 +79,7 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Offen
 
+- [ ] Live-Vergleich mit echtem Drum-Pad und Mikrofon ausprobieren (bisher nur künstliche Aufnahmen)
 - [ ] Neue Gestaltung am echten Keyboard ausprobieren, vor allem die Lesbarkeit der laufenden Noten bei hohem Tempo (bisher nur simulierte Anschläge; Prüfrunde und Mikrofonmessung in der neuen Gestaltung noch nicht durchgespielt)
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
 - [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.

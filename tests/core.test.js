@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -553,4 +553,50 @@ test('Lage zum Klick beim Spielen: letzte Anschläge ohne zusätzliche', () => {
   assert.equal(cuePlace([...devs(-50, -50, -50), { dev: 90, extra: true }], 4), null);
   assert.equal(cuePlace(devs(...Array(8).fill(-50), ...Array(8).fill(0)), 4), 0);
   assert.equal(cuePlace(devs(...Array(8).fill(-50), ...Array(5).fill(0)), 1), 0);
+});
+
+// Künstliche Aufnahme: Klicks alle 2 s, um lag ms verspätet, dazu Padschläge als Rauschen.
+function liveTake({ lag = 30, midiDelay, offset, devs, onClick = false }) {
+  const rate = 48000, template = clickWave(rate, 1760, 0.9), start = 1, rec = new Float32Array(rate * 70);
+  let seed = 7;
+  const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 - 0.5;
+  for (let i = 0; i < rec.length; i++) rec[i] = noise() * 1e-4;
+  const add = (wave, t) => { const at = Math.round(t * rate); wave.forEach((v, i) => { rec[at + i] += v * 0.3; }); };
+  const live = new LiveCompare(start, offset, template, rate, (from, to) => rec.slice(Math.round(from * rate), Math.round(to * rate)));
+  for (let i = 0; i < 30; i++) add(template, live.clickTime(i) + lag / 1000);
+  const played = devs.map((d, i) => start + 7 + i * 2 + (onClick ? 1 : 0) + d / 1000);
+  for (const t of played) add(Float32Array.from({ length: 1500 }, (_, i) => noise() * Math.exp(-i / 300)), t + lag / 1000);
+  live.listen(60);
+  for (const t of played) live.hit(t + midiDelay / 1000);
+  return live;
+}
+
+test('Live-Vergleich: MIDI und Audio stimmen bei richtigem Versatz überein', () => {
+  const devs = [-50, -20, 0, 15, 40, -35, 5, -10], live = liveTake({ midiDelay: 12, offset: 12, devs }), r = live.result();
+  near(live.click.mean, 30, 0.1);
+  assert.equal(r.count, 8);
+  live.compared.forEach((row, i) => { near(row.prog, devs[i], 0.01); near(row.heard, devs[i], 2); });
+  assert.equal(r.verdict, 'ok');
+});
+
+test('Live-Vergleich: falscher Versatz fällt auf und der richtige wird genannt', () => {
+  const r = liveTake({ midiDelay: 12, offset: 40, devs: [-50, -20, 0, 15, 40, -35, 5, -10] }).result();
+  assert.equal(r.verdict, 'off');
+  near(r.offsetMs, 12, 2);
+});
+
+test('Live-Vergleich: Schläge auf dem hörbaren Klick und stumme Schläge zählen nicht', () => {
+  const live = liveTake({ midiDelay: 12, offset: 12, devs: [0, -30, 20, 0, 0, 0], onClick: true });
+  assert.deepEqual(live.rows.map(row => row.why), Array(6).fill('click'));
+  assert.equal(live.result().verdict, 'few');
+  live.hit(live.start + 41);
+  assert.equal(live.rows.at(-1).why, 'quiet');
+});
+
+test('Stummes Mikrofon gilt nicht als gehörter Klick', () => {
+  const template = clickWave(48000, 1760, 0.9);
+  assert.equal(clickDelay(Array.from({ length: 8 }, () => new Float32Array(27840)), template, 48000), null);
+  const live = new LiveCompare(1, 0, template, 48000, (from, to) => new Float32Array(Math.round((to - from) * 48000)));
+  live.listen(20);
+  assert.equal(live.click, null);
 });

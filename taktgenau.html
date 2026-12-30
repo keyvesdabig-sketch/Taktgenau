@@ -180,11 +180,15 @@ canvas { display: block; width: 100%; }
 #checkActions { margin-bottom: 20px; }
 #wave { height: 200px; margin: 8px 0; }
 #waveValues { margin-left: auto; }
-#checkTable { width: 100%; border-collapse: collapse; margin-top: 8px; }
-#checkTable th, #checkTable td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
-#checkTable th { color: var(--ink2); font-size: 14px; }
-#checkTable th:first-child, #checkTable td:first-child { text-align: left; }
-#checkTable + p { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+.hits { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.hits th, .hits td { text-align: right; padding: 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.hits th { color: var(--ink2); font-size: 14px; }
+.hits th:first-child, .hits td:first-child { text-align: left; }
+.hits + p { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+#benchText { font-size: 18px; margin: 8px 0 14px; max-width: 44em; min-height: 50px; }
+#benchNow { margin: 0 0 8px; }
+#benchNow > div { min-width: 170px; }
+#benchPlot { height: 230px; }
 #calDetails { margin-top: 24px; }
 #calDetails p { color: var(--ink2); font-size: 14px; margin-top: 10px; }
 
@@ -333,6 +337,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
           <span id="offsetText"></span>
           <button id="calibrate" type="button"></button>
           <button id="checkRound" type="button">Prüfen</button>
+          <button id="toBench" type="button">MIDI und Audio live vergleichen</button>
         </div>
       </div>
       <div class="field">
@@ -396,6 +401,32 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
     </div>
   </section>
 
+  <section id="bench" hidden>
+    <h1 id="benchTitle" tabindex="-1"></h1>
+    <p id="benchText" role="status"></p>
+    <div class="panel">
+      <div class="result" id="benchNow">
+        <div><b id="benchMidi">–</b><span>laut MIDI</span></div>
+        <div><b id="benchAudio">–</b><span>laut Audio</span></div>
+        <div><b id="benchDiff">–</b><span id="benchWhich"></span></div>
+        <div class="actions" id="benchActions"></div>
+      </div>
+      <canvas id="benchPlot" role="img" aria-label="Abweichung vom Klick je Anschlag, laut MIDI und laut Audio"></canvas>
+      <div class="legend">
+        <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>laut MIDI</span>
+        <span><svg><circle cx="6" cy="6" r="4.5" fill="none" stroke="var(--out)" stroke-width="2"/></svg>laut Audio</span>
+        <span>Liegen Punkt und Ring übereinander, messen beide gleich.</span>
+      </div>
+    </div>
+    <div class="lower">
+      <div class="panel"><h2>Im Mittel</h2><dl id="benchList"></dl></div>
+      <div class="panel">
+        <h2>Verglichene Anschläge</h2>
+        <table class="hits" id="benchTable"><thead><tr><th>Nr.</th><th>MIDI</th><th>Audio</th><th>Unterschied</th></tr></thead><tbody></tbody></table>
+        <p>Abweichung vom Klick in ms, Minus heißt zu früh.</p>
+      </div>
+    </div>
+  </section>
   <section id="check" hidden>
     <h1 id="checkTitle" tabindex="-1"></h1>
     <p id="checkText"></p>
@@ -420,7 +451,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div class="panel"><h2>Vergleich</h2><dl id="checkList"></dl></div>
       <div class="panel">
         <h2>Anschläge ohne Klick</h2>
-        <table id="checkTable"><thead><tr><th>Stelle</th><th>Programm</th><th>Aufnahme</th><th>Unterschied</th></tr></thead><tbody></tbody></table>
+        <table id="checkTable" class="hits"><thead><tr><th>Stelle</th><th>Programm</th><th>Aufnahme</th><th>Unterschied</th></tr></thead><tbody></tbody></table>
         <p>In ms, Minus heißt zu früh.</p>
       </div>
     </div>
@@ -964,12 +995,12 @@ function clickWave(rate, freq, gain) {
   return d;
 }
 
-// Stelle, an der die Vorlage am besten auf die Aufnahme passt, erst grob, dann genau.
+// Stelle, an der die Vorlage am besten auf die Aufnahme passt, erst grob, dann genau. NaN bei völliger Stille.
 function findClick(x, template) {
   const len = Math.min(template.length, 1000);
   const match = lag => { let s = 0; for (let i = 0; i < len; i++) s += x[lag + i] * template[i]; return Math.abs(s); };
   const best = (from, to, step) => {
-    let at = from, top = -1;
+    let at = NaN, top = 0;
     for (let l = Math.max(0, from); l <= Math.min(to, x.length - len); l += step) { const v = match(l); if (v > top) { top = v; at = l; } }
     return at;
   };
@@ -980,7 +1011,10 @@ function findClick(x, template) {
 // template: eine Vorlage für alle oder je Klick eine.
 // Verzögerung und Streuung in ms über mehrere Klicks. null, wenn sie nicht übereinstimmen, der Klick also nicht zu hören war.
 function clickDelay(slices, template, rate) {
-  const lags = slices.map((x, i) => findClick(x, Array.isArray(template) ? template[i] : template) / rate * 1000), m = median(lags);
+  return agreeing(slices.map((x, i) => findClick(x, Array.isArray(template) ? template[i] : template) / rate * 1000));
+}
+function agreeing(lags) {
+  const m = median(lags.filter(Number.isFinite));
   const kept = lags.filter(l => Math.abs(l - m) <= 4);
   return kept.length >= Math.ceil(lags.length * 0.7) ? { mean: mean(kept), sd: stdev(kept) } : null;
 }
@@ -1063,6 +1097,43 @@ function compareTakes(rows, offsetMs) {
     prog: mean(rows.map(r => r.prog)), heard: mean(rows.map(r => r.heard)),
     diff: e.mean, sd, used: e.count, count: rows.length, offsetMs: Math.round(offsetMs + e.mean),
   };
+}
+
+// ---------- Live-Vergleich ----------
+// Schläge im Sekundenabstand, der Klick klingt nur auf jedem zweiten. Dazwischen steht der Anschlag in der Aufnahme frei.
+const LIVE_BEAT = 1, LIVE_CLICKS = 3, LIVE_SECONDS = 85;
+class LiveCompare {
+  // start: Audiozeit des ersten Klicks. read(from, to) liefert die Aufnahme.
+  constructor(start, offsetMs, template, rate, read) {
+    Object.assign(this, { start, offsetMs, template, rate, read });
+    this.lags = []; this.rows = []; this.last = -Infinity;
+  }
+  clickTime(i) { return this.start + i * 2 * LIVE_BEAT; }
+  // Misst alle Klicks, die bis now sicher in der Aufnahme stehen.
+  listen(now) {
+    for (let t; now > (t = this.clickTime(this.lags.length)) + 0.75;) this.lags.push(findClick(this.read(t, t + 0.58), this.template) / this.rate * 1000);
+    // Die letzten Klicks zählen, falls sich die Tonausgabe unterwegs verschiebt.
+    this.click = this.lags.length < LIVE_CLICKS ? null : agreeing(this.lags.slice(-8));
+  }
+  // t: MIDI-Zeit des Anschlags in Audiozeit, ohne Versatz. Beide Abweichungen gelten demselben Schlag.
+  hit(t) {
+    const beat = Math.round((t - this.offsetMs / 1000 - this.start) / LIVE_BEAT), at = this.start + beat * LIVE_BEAT;
+    const lag = this.click.mean / 1000, since = (((t - this.start) % (2 * LIVE_BEAT)) + 2 * LIVE_BEAT) % (2 * LIVE_BEAT), gap = (t - this.last) * 1000;
+    const row = { beat, prog: (t - at) * 1000 - this.offsetMs, heard: null, why: '' };
+    this.last = t;
+    // Das Suchfenster reicht von 200 ms vor bis 80 ms nach dem Anschlag und darf keinen Klick enthalten.
+    if (since < 0.35 || since > 2 * LIVE_BEAT - 0.1) row.why = 'click';
+    else if (gap < MIC_GAP) row.why = 'fast';
+    else {
+      const from = t + lag - 0.2, onset = findOnset(this.read(from, from + 0.28), this.rate);
+      if (onset === null) row.why = 'quiet';
+      else row.heard = (from + onset / this.rate - lag - at) * 1000;
+    }
+    this.rows.push(row);
+    return row;
+  }
+  get compared() { return this.rows.filter(row => row.heard !== null); }
+  result() { return compareTakes(this.compared, this.offsetMs); }
 }
 /* CORE-END */
 </script>
@@ -1168,7 +1239,7 @@ let home = 'setup';  // wohin Kalibrierung und Prüfrunde zurückführen
 function show(view) {
   document.body.dataset.view = view;
   stopPlayback();
-  for (const id of ['setup', 'prefs', 'play', 'cal', 'check', 'review']) $(id).hidden = id !== view;
+  for (const id of ['setup', 'prefs', 'play', 'cal', 'check', 'bench', 'review']) $(id).hidden = id !== view;
   if (view === 'setup') renderTask();
   scrollTo(0, 0);
 }
@@ -1303,17 +1374,20 @@ function stop() {
 
 // ---------- Kalibrierung ----------
 // buttons: [Beschriftung, Aktion], der erste ist hervorgehoben
-function calView(title, big, text, buttons) {
-  $('calTitle').textContent = title;
-  $('calBig').replaceChildren(...big);
-  $('calText').textContent = text;
-  $('calDetails').hidden = true;
-  $('calActions').replaceChildren(...buttons.map(([label, action], i) => {
+function setButtons(id, buttons) {
+  $(id).replaceChildren(...buttons.map(([label, action], i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; b.onclick = action;
     if (!i && buttons.length > 1) b.className = 'primary';
     return b;
   }));
+}
+function calView(title, big, text, buttons) {
+  $('calTitle').textContent = title;
+  $('calBig').replaceChildren(...big);
+  $('calText').textContent = text;
+  $('calDetails').hidden = true;
+  setButtons('calActions', buttons);
   if (document.body.dataset.view !== 'cal') show('cal');
   $('calTitle').focus();
 }
@@ -1601,11 +1675,7 @@ function showCheck(r, rows, delays) {
   $('checkText').textContent = text;
   const actions = [['Nochmal prüfen', checkRound], ['Zurück zu den Einstellungen', () => goHome('')]];
   if (r.verdict === 'off') actions.unshift([`Versatz auf ${r.offsetMs} ms setzen`, () => { setOffset(r.offsetMs); goHome(`Versatz auf ${r.offsetMs} ms gesetzt.`); }]);
-  $('checkActions').replaceChildren(...actions.map(([label, action], i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = label; b.onclick = action; if (!i) b.className = 'primary';
-    return b;
-  }));
+  setButtons('checkActions', actions);
   fillList('checkList', [
     ['Unterschied', `${fmtMs(r.diff)} ms`, `± ${fmtMs(r.sd)}`],
     ['Verglichene Anschläge', String(r.used), `von ${r.count}`],
@@ -1663,6 +1733,138 @@ function playTake(from, to, speed) {
 function stopPlayback() { try { playback?.stop(); } catch {} playback = null; }
 const playBeat = speed => { const c = take.s.time(take.beats[take.i].k) + take.lag; playTake(c - 0.4, c + 0.5, speed); };
 
+// ---------- Live-Vergleich ----------
+// Misst jeden Anschlag zugleich per MIDI und in der Aufnahme, beide gegen denselben Klick.
+let bench = null; // laufender oder zuletzt gezeigter Vergleich
+function offerBench() {
+  calView('MIDI und Audio vergleichen', [], 'Der Klick kommt aus dem Lautsprecher, das Mikrofon nimmt ihn zusammen mit deinen Schlägen auf. Spiel gleichmäßig im Sekundentakt: ein Schlag auf den Klick, einer genau in die Mitte bis zum nächsten. Verglichen werden die Schläge in der Mitte, denn auf dem Klick überdecken sich beide Geräusche. Stell das Mikrofon nah an das Pad und schalte den Klang des Pads aus, damit nur der Schlag selbst zu hören ist.',
+    [['Vergleich starten', runBench], ['Zurück', () => goHome('')]]);
+}
+const BENCH_WHY = {
+  fast: 'Zu dicht am Schlag davor, die Geräusche überlagern sich.',
+  quiet: 'Im Mikrofon war kein Schlag zu hören. Schlag kräftiger oder stell das Mikrofon näher heran.',
+};
+
+async function runBench() {
+  if (mic || run || starting || probe) return;
+  const m = mic = { presses: [], done: false, aborted: false };
+  const leave = () => { m.aborted = true; goHome(''); };
+  let stream, rec, out;
+  try {
+    if (!await inputReady()) throw new Error('Für den Vergleich wird ein MIDI-Eingang benötigt.');
+    calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', [['Abbrechen', leave]]);
+    stream = await openMic();
+    if (m.aborted) return;
+    await prepareAudio();
+    if (m.aborted) return;
+    rec = await openRecorder(stream);
+    if (m.aborted) return;
+    out = ctx.createGain();
+    out.gain.value = Math.max(0.5, settings.volume);
+    out.connect(ctx.destination);
+    rec.restart();
+    const live = bench = new LiveCompare(ctx.currentTime + 0.5, getOffset(), clicks.accent.getChannelData(0), ctx.sampleRate, rec.read);
+    m.finish = () => { m.done = true; };
+    $('benchTitle').textContent = 'Hör kurz zu';
+    $('benchText').textContent = 'Drei Klicks lang misst das Programm, wann der Klick im Mikrofon ankommt.';
+    setButtons('benchActions', [['Fertig', m.finish]]);
+    showBench();
+    show('bench');
+    drawBench();
+    $('benchTitle').focus();
+
+    let next = 0, ready = false;
+    while (!m.done) {
+      await sleep(30);
+      sampleClock();
+      const now = ctx.currentTime;
+      for (; live.clickTime(next) < now + 0.3; next++) {
+        const src = ctx.createBufferSource();
+        src.buffer = clicks.accent; src.connect(out); src.start(live.clickTime(next));
+      }
+      live.listen(now);
+      if (!live.click) {
+        m.presses.length = 0;
+        if (live.lags.length >= 8) throw new Error('Der Klick war im Mikrofon nicht eindeutig zu hören. Stell den Lautsprecher lauter oder das Mikrofon näher heran.');
+        continue;
+      }
+      if (!ready) {
+        ready = true;
+        $('benchTitle').textContent = 'Jetzt spielen';
+        $('benchText').textContent = 'Ein Schlag auf den Klick, einer genau in die Mitte bis zum nächsten.';
+      }
+      // Ein Anschlag wird erst ausgewertet, wenn sein Geräusch sicher in der Aufnahme steht.
+      while (m.presses.length && now > toAudio(m.presses[0]) + live.click.mean / 1000 + 0.25) {
+        const row = live.hit(toAudio(m.presses.shift()));
+        if (row.why !== 'click') setText('benchText', BENCH_WHY[row.why] ?? 'Verglichen. Spiel einfach weiter.');
+        if (row.heard !== null) drawBench();
+        showBench();
+      }
+      if (now > live.start + LIVE_SECONDS) m.done = true;
+    }
+    finishBench();
+  } catch (e) {
+    if (!m.aborted) calView('Vergleich nicht gelungen', [], micError(e), [['Nochmal', runBench], ['Zurück', () => goHome('')]]);
+  } finally {
+    rec?.close();
+    out?.disconnect();
+    stream?.getTracks().forEach(track => track.stop());
+    if (mic === m) mic = null;
+  }
+}
+
+// Oben steht beim Spielen der letzte verglichene Anschlag, am Ende das Mittel.
+function showBench(final = false) {
+  const rows = bench.compared, avg = f => rows.length ? `${fmtMs(mean(rows.map(f)))} ms` : '–', spread = f => rows.length > 1 ? `± ${fmtMs(stdev(rows.map(f)))}` : '';
+  const diff = row => row.prog - row.heard;
+  for (const [id, f] of [['benchMidi', row => row.prog], ['benchAudio', row => row.heard], ['benchDiff', diff]]) $(id).textContent = final || !rows.length ? avg(f) : `${fmtMs(f(rows.at(-1)))} ms`;
+  $('benchWhich').textContent = final ? 'Unterschied, alles im Mittel' : 'Unterschied, letzter Schlag';
+  fillList('benchList', [
+    ['Laut MIDI', avg(row => row.prog), spread(row => row.prog)],
+    ['Laut Audio', avg(row => row.heard), spread(row => row.heard)],
+    ['Unterschied', avg(diff), spread(diff)],
+    ['Verglichene Anschläge', String(rows.length), `von ${bench.rows.length}`],
+    ['Eingestellter Versatz', `${bench.offsetMs} ms`, ''],
+    ['Klick im Mikrofon', bench.click ? `${fmtMs(bench.click.mean)} ms` : '–', bench.click ? `± ${fmtMs(bench.click.sd)}` : ''],
+  ]);
+  $('benchTable').tBodies[0].replaceChildren(...rows.map((row, i) => {
+    const tr = document.createElement('tr');
+    tr.append(...[i + 1, fmtMs(row.prog), fmtMs(row.heard), fmtMs(diff(row))].map(v => { const td = document.createElement('td'); td.textContent = v; return td; }));
+    return tr;
+  }).reverse());
+}
+
+function drawBench() {
+  const { g, w, h } = prep($('benchPlot')), rows = bench.compared, left = 48;
+  const max = Math.max(30, ...rows.flatMap(row => [Math.abs(row.prog), Math.abs(row.heard)])) * 1.1;
+  const y = yAxis(g, w, left, 10, h - 22, max), step = Math.min(44, (w - left - 20) / Math.max(1, rows.length));
+  g.textAlign = 'center';
+  rows.forEach((row, i) => {
+    const x = left + 10 + (i + 0.5) * step;
+    line(g, x, y(row.prog), x, y(row.heard), colors.line2, 2);
+    g.fillStyle = colors.in; g.beginPath(); g.arc(x, y(row.prog), 5, 0, 7); g.fill();
+    g.strokeStyle = colors.out; g.lineWidth = 2; g.beginPath(); g.arc(x, y(row.heard), 7, 0, 7); g.stroke();
+    if (step >= 22 || i % 5 === 4) { g.fillStyle = colors.ink2; g.fillText(i + 1, x, h - 9); }
+  });
+}
+
+function finishBench() {
+  showBench(true);
+  const r = bench.result(), again = ['Nochmal vergleichen', runBench], back = ['Zurück', () => goHome('')];
+  const both = r.verdict === 'few' ? '' : `Im Mittel liegst du laut MIDI ${fmtDev(r.prog)} und laut Audio ${fmtDev(r.heard)}.`;
+  const [title, text] = {
+    few: ['Zu wenige Schläge', `Verglichen wurden ${r.count}, nötig sind mindestens 6. Es zählen nur Schläge in der Mitte zwischen zwei Klicks.`],
+    ok: ['MIDI und Audio stimmen überein', both],
+    off: ['MIDI und Audio weichen ab', `${both} Mit ${r.offsetMs} ms Versatz statt ${bench.offsetMs} ms wären beide gleich.`],
+    unsteady: ['Kein klares Ergebnis', `${both} Der Unterschied schwankt von Schlag zu Schlag zu stark.`],
+  }[r.verdict];
+  $('benchTitle').textContent = title;
+  $('benchText').textContent = text;
+  setButtons('benchActions', r.verdict === 'off'
+    ? [[`Versatz auf ${r.offsetMs} ms setzen`, () => { setOffset(r.offsetMs); goHome(`Versatz auf ${r.offsetMs} ms gesetzt.`); }], again, back] : [again, back]);
+  $('benchTitle').focus();
+}
+
 // ---------- MIDI ----------
 let midi = null, midiText = 'Nicht verbunden', lampTimer = 0;
 async function inputReady() {
@@ -1696,7 +1898,7 @@ function showDevice(text = midiText) {
   $('connect').hidden = $('connect2').hidden = !!midi || !usesMidi;
   $('midiRow').hidden = !usesMidi;
   $('sensRow').hidden = settings.source !== 'sound';
-  $('checkRound').hidden = settings.source === 'sound'; // Mikrofon gegen Mikrofon sagt nichts aus
+  $('checkRound').hidden = $('toBench').hidden = settings.source === 'sound'; // Mikrofon gegen Mikrofon sagt nichts aus
   $('sourceNote').textContent = source().note;
 }
 
@@ -2574,6 +2776,7 @@ $('tones').checked = settings.tones;
 $('tones').onchange = e => { settings.tones = e.target.checked; save(); };
 $('calibrate').onclick = () => { home = 'prefs'; offerCalibration(); };
 $('checkRound').onclick = () => { home = 'prefs'; offerCheck(); };
+$('toBench').onclick = () => { home = 'prefs'; offerBench(); };
 $('wavePrev').onclick = () => { take.i--; drawWave(); };
 $('waveNext').onclick = () => { take.i++; drawWave(); };
 $('wavePlay').onclick = () => playBeat(1);
@@ -2582,6 +2785,7 @@ $('waveAll').onclick = () => playTake(take.s.time(-BEATS), take.s.time(take.s.li
 const striking = () => run || mic;
 addEventListener('keydown', e => {
   if (e.code === 'Escape' && run) { e.preventDefault(); return stop(); }
+  if (e.code === 'Escape' && mic?.finish) { e.preventDefault(); return mic.finish(); }
   if (settings.source === 'keys' && striking() && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey
     && !(e.code === 'Space' && e.target.closest?.('button'))) {
     e.preventDefault();
@@ -2590,7 +2794,7 @@ addEventListener('keydown', e => {
   }
   if (e.code !== 'Space' || e.repeat || e.target.closest?.('input, select, button')) return;
   e.preventDefault();
-  if (['prefs', 'cal', 'check'].includes(document.body.dataset.view)) return;
+  if (['prefs', 'cal', 'check', 'bench'].includes(document.body.dataset.view)) return;
   // Wer kurz nach dem automatischen Rundenende stoppen will, soll keine neue Runde auslösen.
   if (!run && performance.now() - autoStopAt < 1200) return;
   run ? stop() : start('play');
@@ -2619,6 +2823,7 @@ addEventListener('resize', redraw);
 function redraw() {
   renderTask();
   if (!$('check').hidden) drawWave();
+  if (!$('bench').hidden) drawBench();
   if (!$('review').hidden) drawReview(shown.stats(settings.tol));
 }
 readColors();
