@@ -9,6 +9,7 @@ Geplantes steht in `ROADMAP.md`.
 ## Aufbau
 
 - `taktgenau.html`: das ganze Programm. Die Auswertungslogik steht zwischen den Markierungen `CORE-START` und `CORE-END` und kommt ohne Browser aus.
+- Einstellungen lädt `loadSettings()`, dort werden auch Werte früherer Fassungen übernommen. `createRun()` legt alle Felder einer laufenden Übung an (`run`), `finishRound()` die der ausgewerteten Runde (`shown`).
 - `tests/core.test.js`: liest diesen Block direkt aus der HTML-Datei. Ausführen mit `node --test tests/core.test.js`.
 
 ## Fertig
@@ -103,6 +104,7 @@ Geplantes steht in `ROADMAP.md`.
 - [x] Befunde der UX-Analyse vom 30.12.2026 umgesetzt (Rückmeldung, Auswertung, Startseite, Handy, Verlauf mit wenigen Runden, Diagnose)
 - [ ] Angeheftete Knöpfe am echten Handy prüfen (bisher nur in nachgestellter Handybreite)
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
+- [ ] Fehler: Wer eine Prüfrunde gleich nach der Mikrofonfreigabe abbricht (etwa in der ersten halben Sekunde), landet trotzdem in der Runde. Sie bleibt am Ende bei „Aufnahme wird ausgewertet“ stehen, weil die Aufnahme schon verworfen ist.
 
 ## Bewusst nicht enthalten
 
