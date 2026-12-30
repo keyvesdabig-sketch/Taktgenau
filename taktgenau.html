@@ -103,7 +103,8 @@ canvas { display: block; width: 100%; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 52px; }
 .check input { width: 18px; height: 18px; }
 .check:has(input:disabled) { opacity: .5; }
-#message:empty, #prefsMessage:empty { display: none; }
+.startHint { color: var(--ink2); font-size: 14px; text-align: right; margin: 0; }
+.startHint:empty, #message:empty, #prefsMessage:empty { display: none; }
 
 /* Einstellungen */
 #prefs { max-width: 720px; margin: 0 auto; }
@@ -322,6 +323,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label>
       <button id="start" class="primary main" type="button">Start</button>
     </div>
+    <p class="startHint"></p>
     <p id="message" role="status"></p>
   </section>
 
@@ -550,6 +552,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <button id="nextTempo" class="primary" type="button"></button>
       </div>
     </div>
+    <p class="startHint"></p>
     <div class="lower">
       <div class="panel">
         <h2>Kennzahlen</h2>
@@ -615,8 +618,8 @@ function placeName(ms) {
 // Rückmeldung beim Spielen: wo liegst du, und was hilft?
 function placeCue(ms) {
   const state = placeState(ms), far = state === 'far';
-  if (state === 'on') return { state, text: 'Genau auf dem Klick' };
-  return { state, text: `${far ? 'Deutlich' : 'Etwas'} ${ms < 0 ? 'vor' : 'hinter'} dem Klick: spiel ${far ? '' : 'ein wenig '}${ms < 0 ? 'später' : 'früher'}` };
+  if (state === 'on') return { state, text: 'Im Schnitt auf dem Klick' };
+  return { state, text: `Im Schnitt ${far ? 'deutlich' : 'etwas'} ${ms < 0 ? 'vor' : 'hinter'} dem Klick: spiel ${far ? '' : 'ein wenig '}${ms < 0 ? 'später' : 'früher'}` };
 }
 // Lage der letzten 5 bis 8 Anschläge, null bei weniger als 4. Kürzer als die Lage der Wertung, damit man sich beim Spielen daran ausrichten kann.
 function cuePlace(recent, n) {
@@ -959,16 +962,23 @@ class Progress {
   }
 }
 
-function suggestTempo(st, bpm) {
+// Nächster Schritt nach der Hauptursache der Fehler. sub: Üben mit Unterteilung ist möglich und noch nicht an.
+function suggestTempo(st, bpm, sub = false) {
   if (st.expected < 16) return { bpm, text: 'Spiele etwas länger, dann bekommst du einen Tempovorschlag.' };
   const pct = Math.round(st.rate * 100);
+  const slower = Math.max(30, bpm - 5), calm = slower < bpm ? 'Etwas langsamer wird es sicherer.' : 'Bleib bei diesem Tempo, bis es sicher sitzt.';
+  if (st.unreliable) return { bpm: slower, text: calm };
+  if (pct >= 90) {
+    const next = Math.min(240, bpm + 5);
+    return { bpm: next, text: next > bpm ? 'Das sitzt. Probier es etwas schneller.' : 'Das sitzt, auch im Höchsttempo.' };
+  }
+  const failed = st.expected * (1 - st.rate);
+  for (const [count, what] of [[st.missed, 'ausgelassene Noten'], [st.wrong, 'falsche Töne']])
+    if (count > failed / 2) return { bpm: slower, text: `Die meisten Fehler sind ${what}. ${calm}` };
   // Wer gleichmäßig neben dem Klick spielt, braucht kein anderes Tempo.
-  if (pct < 90 && st.even >= 0.85 && Math.abs(st.mean) > PLACE_ON) return { bpm, text: `Bleib bei diesem Tempo und spiel etwas ${st.mean < 0 ? 'später' : 'früher'}.` };
-  const next = Math.max(30, Math.min(240, bpm + (st.unreliable || pct < 70 ? -5 : pct >= 90 ? 5 : 0)));
-  const text = next > bpm ? 'Das sitzt. Probier es etwas schneller.'
-    : next < bpm ? 'Etwas langsamer wird es sicherer.'
-    : 'Bleib bei diesem Tempo, bis es sicher sitzt.';
-  return { bpm: next, text };
+  if (Math.abs(st.mean) > PLACE_ON && (st.even >= 0.85 || Math.abs(st.mean) > st.sd)) return { bpm, text: `Bleib bei diesem Tempo und spiel etwas ${st.mean < 0 ? 'später' : 'früher'}.` };
+  const spread = `Die meisten Fehler kommen von der Streuung (± ${Math.round(st.sd)} ms), nicht von der Lage.`;
+  return sub && pct >= 70 ? { bpm, sub, text: `${spread} Mit Unterteilung hörst du, wo jede Note hingehört.` } : { bpm: slower, text: `${spread} ${calm}` };
 }
 
 // Tempo-Leiter: Stufen zu 4 Takten. Die ersten 3 zählen, im 4. steht das nächste Tempo fest.
@@ -1051,6 +1061,28 @@ class Calibration {
       this.offsetMs = this.s.offsetMs = Math.round(e.mean);
       this.phase = 'check';
     } else if (full) this.phase = 'error';
+  }
+}
+
+// ---------- Start per Pad ----------
+// Vier gleichmäßige Anschläge auf demselben Pad nach einer Pause starten eine Runde.
+// Ohne die Pause würde Weiterspielen nach dem Rundenende sofort die nächste auslösen.
+const START_TAPS = 4, START_PAUSE = 1500;
+class StartTaps {
+  constructor() { this.times = []; this.last = -Infinity; this.note = null; }
+  block(at) { this.times = []; this.last = at; }
+  add(at, note) {
+    const gap = at - this.last;
+    if (gap < 40) return false; // Prellen
+    this.last = at;
+    if (gap >= START_PAUSE) { this.times = [at]; this.note = note; return false; }
+    if (!this.times.length) return false;
+    if (note !== this.note) { this.times = []; return false; }
+    this.times.push(at);
+    if (this.times.length < START_TAPS) return false;
+    const gaps = this.times.slice(1).map((t, i) => t - this.times[i]), avg = mean(gaps);
+    this.times = [];
+    return avg >= 200 && gaps.every(g => Math.abs(g - avg) <= avg * 0.15);
   }
 }
 
@@ -2118,6 +2150,10 @@ function showDevice(text = midiText) {
   $('sensRow').hidden = settings.source !== 'sound';
   $('checkRound').hidden = $('toBench').hidden = settings.source === 'sound'; // Mikrofon gegen Mikrofon sagt nichts aus
   $('sourceNote').textContent = source().note;
+  const pad = usesMidi && !text, keys = matchMedia('(hover: hover)').matches;
+  const how = pad ? `${keys ? 'Leertaste oder vier' : 'Vier'} gleichmäßige Schläge auf demselben Pad starten die Runde.` : keys ? 'Leertaste startet die Runde.' : '';
+  document.querySelectorAll('.startHint').forEach(el => { el.textContent = how; });
+  $('stop').title = settings.source === 'keys' ? 'Esc' : 'Leertaste oder Esc';
 }
 
 function refreshInputs() {
@@ -2151,7 +2187,14 @@ function strike(at, note) {
   probe?.delays.push(performance.now() - at);
   mic?.presses.push(at);
   if (run) register(toAudio(at), note);
+  if (run || starting || mic || probe || settings.source !== 'midi' || !['setup', 'review'].includes(document.body.dataset.view)) startTaps.block(at);
+  else if (startTaps.add(at, note)) {
+    // Ohne einen Klick auf die Seite lässt der Browser keinen Ton zu.
+    if (navigator.userActivation?.hasBeenActive === false) say('Klick einmal auf die Seite, danach startet auch das Pad.');
+    else start('play');
+  }
 }
+const startTaps = new StartTaps();
 
 function register(t, note) {
   const r = run.session.add(t, note);
@@ -2453,7 +2496,7 @@ function drawLane(now) {
   if (beatNo < BEATS && !s.hits.size) {
     g.font = `600 ${s.pattern ? 48 : 64}px ${FONT}`;
     g.fillText(Math.max(1, beatNo + 1), nowX, top - (s.pattern ? 32 : 42));
-  } else if (res && (run.game || !res.hit)) {
+  } else if (res && run.game) { // im Training zeigt nur die Note den Fehler, sonst stünde hier etwas anderes als im Rat darunter
     g.globalAlpha = Math.max(0, Math.min(1, 2 - (t - res.at) / 500));
     g.font = `600 ${res.label === 'Perfekt' ? 38 : 30}px ${FONT}`;
     g.fillText(res.label, nowX, top - 32);
@@ -2756,7 +2799,7 @@ function setKpi(id, value, unit = '') {
   $(id).replaceChildren(String(value), small);
 }
 
-let nextBpm = 0;
+let nextBpm = 0, nextSub = false;
 const DRIFT = { faster: 'schneller in den Pausen', slower: 'langsamer in den Pausen', held: 'Tempo in den Pausen gehalten', unclear: 'Tempo in den Pausen nicht eindeutig' };
 function renderDrift(d) {
   $('driftTile').hidden = $('silentLegend').hidden = !d;
@@ -2804,12 +2847,12 @@ function renderReview() {
   setKpi('kWrong', st.wrong, `von ${st.count}`);
   $('ladderTile').hidden = $('tempoPanel').hidden = !shownLadder;
   if (shownLadder) renderLadder();
-  const sug = shownLadder ? shownLadder.suggest() : suggestTempo(st, shown.bpm);
-  nextBpm = sug.bpm;
+  const sug = shownLadder ? shownLadder.suggest() : suggestTempo(st, shown.bpm, !settings.sub && canSub());
+  nextBpm = sug.bpm; nextSub = !!sug.sub;
   $('suggestion').textContent = sug.text;
-  $('nextTempo').hidden = nextBpm === shown.bpm;
-  $('nextTempo').textContent = `${shownLadder ? 'Ab' : 'Mit'} ${nextBpm} BPM`;
-  $('again').classList.toggle('primary', nextBpm === shown.bpm);
+  $('nextTempo').hidden = nextBpm === shown.bpm && !nextSub;
+  $('nextTempo').textContent = nextSub ? 'Mit Unterteilung' : `${shownLadder ? 'Ab' : 'Mit'} ${nextBpm} BPM`;
+  $('again').classList.toggle('primary', $('nextTempo').hidden);
   $('readout').textContent = '';
   $('profileTitle').textContent = shown.n === 1 ? 'Profil pro Schlag' : 'Profil pro Position im Schlag';
   drawReview(st);
@@ -2961,7 +3004,10 @@ $('historyLoad').onclick = () => $('historyFile').click();
 $('historyFile').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) loadHistoryFile(file); };
 $('prefsDone').onclick = () => { say(''); show('setup'); $('start').focus(); };
 $('start').onclick = $('again').onclick = () => start('play');
-$('nextTempo').onclick = () => { setBpm(nextBpm); start('play'); };
+$('nextTempo').onclick = () => {
+  if (nextSub) $('sub').checked = settings.sub = true;
+  setBpm(nextBpm); start('play');
+};
 $('toSetup').onclick = () => { show('setup'); $('start').focus(); };
 $('stop').onclick = stop;
 for (const [id, ex] of Object.entries(EXERCISES)) $('exercise').append(new Option(ex.name, id));

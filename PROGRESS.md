@@ -41,10 +41,10 @@ Geplantes steht in `ROADMAP.md`.
 
 - Blätter und Zeichenflächen sind immer hell. Bei dunklem Systemdesign wird nur die Umgebung dunkel. Das ersetzt die frühere Regel, dass die Spielansicht immer dunkel ist: Das Blatt soll beim Start stehen bleiben.
 - Schrift bleibt Bahnschrift, damit nichts eingebettet werden muss.
-- Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
+- Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Im Schnitt deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
 - Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
-- Messung und Belohnung sind getrennt: Gemessen wird immer, Punkte gibt es nur in der Punktejagd. Im Training zeigt die Laufzeile nur getroffen oder daneben und benennt nur Fehler. Treffer zählen überall gleich, nach Abstand zum Klick.
+- Messung und Belohnung sind getrennt: Gemessen wird immer, Punkte gibt es nur in der Punktejagd. Im Training zeigt die Laufzeile nur getroffen oder daneben, ohne Worte: „Zu früh“ für den letzten Schlag widersprach sonst dem Rat, der die letzten Schläge zusammenfasst. Treffer zählen überall gleich, nach Abstand zum Klick.
 - „Treffer in Folge“ ist entfallen (30.12.2026): Die Punktejagd zeigt die Serie schon und dazu die Noten. Alte Runden behalten den Namen im Verlauf, wer den Modus eingestellt hatte, landet in der Punktejagd.
 - Genauigkeit = Median des Abstands zum Klick ohne Vorzeichen. Sie hängt nicht von der Toleranz ab und ist deshalb das Maß für den Fortschritt.
 - Verlauf: gespeichert werden Runden aus allen Modi mit festem Tempo, wenn sie zu Ende gespielt sind, endlose ab 4 Takten, jeweils nur, wenn mindestens die Hälfte der Noten gespielt wurde. Steigendes Tempo zählt nicht, weil es kein einzelnes Tempo hat. Vergleichbar sind gleicher Notenwert, gleiche Übung, gleiche Klickart und Tempo auf 10 BPM gerundet. Verglichen wird mit dem Median der letzten 5 Runden; unter 10 % oder 2 ms Unterschied heißt es „etwa so genau“.
@@ -53,7 +53,8 @@ Geplantes steht in `ROADMAP.md`.
 - Jeder Anschlag gehört zum nächsten Rasterpunkt. Fast gleichzeitige Töne zählen als ein Anschlag.
 - Gewertet wird vom ersten bis zum letzten Anschlag, Pausen am Rand zählen nicht. Ausnahme: Eine zu Ende gespielte Runde wird ganz gewertet.
 - Die Toleranz ist auf ein Viertel des Notenabstands begrenzt.
-- Tempovorschlag: ab 90 % Treffern 5 BPM schneller, unter 70 % 5 BPM langsamer, erst ab 16 Noten. Wer gleichmäßig, aber neben dem Klick spielt, soll beim Tempo bleiben und früher oder später spielen.
+- Vorschlag nach der Runde, erst ab 16 Noten: ab 90 % Treffern 5 BPM schneller. Darunter nennt er die Hauptursache: ausgelassene Noten oder falsche Töne (mehr als die Hälfte der Fehler) → 5 BPM langsamer; Lage → gleiches Tempo, früher oder später spielen; sonst Streuung → ab 70 % Treffern mit Unterteilung (eigener Knopf), wenn sie noch aus ist, sonst 5 BPM langsamer.
+- Start per Pad: vier gleichmäßige Anschläge (je Abstand höchstens 15 % vom Mittel) auf demselben Pad oder derselben Taste, nur auf Startseite und Auswertung und nur mit MIDI. Davor müssen 1,5 s Pause liegen, damit Weiterspielen nach dem Rundenende nichts auslöst. Das Tempo der Schläge ändert die Einstellung nicht.
 - Wertung nach Klick (seit 30.12.2026, ersetzt die getrennte Wertung nach Gleichmäßigkeit): Spielen nach dem Klick ist der Kern. Treffer, Serie, Sterne, Rekorde und Tempo-Leiter hängen am Abstand zum Klick. Die eigene Lage (Median der letzten 16 Anschläge, höchstens 35 % des Notenabstands; die ersten Anschläge, ein Takt oder höchstens 8, an ihrem gemeinsamen Median) bringt nur Bonus. Anlass: Wer sich zum Klick hin korrigierte, bekam dafür Fehler. Lage zum Klick in Worten: bis 10 ms „auf dem Klick“, bis 30 ms „etwas“, darüber „deutlich“.
 - Punkte: Perfekt 100 (innere Hälfte der Toleranz zum Klick), Gut 50, dazu 25 Bonus, wenn der Anschlag höchstens die halbe Toleranz von der eigenen Lage entfernt ist, alles mal Faktor (×2 ab 8, ×3 ab 16, ×4 ab 32 Treffern in Folge). Neben dem Klick, aber gleichmäßig: kein Treffer, 25 Punkte ohne Faktor, und die Serie bleibt stehen, statt abzubrechen.
 - Rekord je Einheit, Tempo, Toleranz und Rundenlänge, nur für vollständige Runden. Rekorde der Wertung nach Klick haben den Vorsatz „k|“. Die älteren (ohne Vorsatz und „g|“) bleiben gespeichert, werden aber nicht mehr angezeigt.
@@ -96,6 +97,8 @@ Geplantes steht in `ROADMAP.md`.
 - [ ] Klick mit Pausen mit echtem Spiel prüfen: Ist das Ergebnis bei der eigenen Streuung oft genug eindeutig? (bisher nur simuliert)
 - [ ] Klaviermodus für beide Hände zusammen
 - [ ] Training und Verlauf mit echtem Spiel über mehrere Tage prüfen (bisher nur simulierte Anschläge und erfundene Runden)
+- [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt
+- [ ] Weitere Befunde der UX-Analyse vom 30.12.2026: Auswertung entdoppeln (oben Genauigkeit, Lage, Streuung), Start und „Nochmal“ auf dem Handy am unteren Rand, Startseite mit eingeklappten Nebeneinstellungen (vorher Entwurf zeigen), Verlauf mit wenigen Runden, Diagnose in den Einstellungen gruppieren
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten
