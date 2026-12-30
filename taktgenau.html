@@ -1380,6 +1380,7 @@ function sampleClock() {
 }
 const toAudio = perfMs => perfMs / 1000 - clock.offset; // Systemzeit -> hörbare Audiozeit
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function prepareAudio() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -1389,18 +1390,24 @@ async function prepareAudio() {
   clock.samples = [];
   let ok = 0;
   for (let i = 0; i < 15; i++) {
-    await new Promise(r => setTimeout(r, 20));
+    await sleep(20);
     if (nativeSample() !== null) ok++;
   }
   clock.native = ok >= 5;
-  for (let i = 0; i < 8; i++) { sampleClock(); await new Promise(r => setTimeout(r, 10)); }
+  for (let i = 0; i < 8; i++) { sampleClock(); await sleep(10); }
 }
 
-function playClick(buffer, t) {
-  if (t < ctx.currentTime) return;
-  const src = ctx.createBufferSource();
-  src.buffer = buffer; src.connect(master); src.start(t);
+function openOutput(volume) {
+  const out = ctx.createGain();
+  out.gain.value = volume;
+  out.connect(ctx.destination);
+  return out;
 }
+function playAt(buffer, out, t) {
+  const src = ctx.createBufferSource();
+  src.buffer = buffer; src.connect(out); src.start(t);
+}
+const playClick = (buffer, t) => { if (t >= ctx.currentTime) playAt(buffer, master, t); }; // Verspätetes fällt weg
 
 // Weiche Klänge ohne harten Anschlag, auf den nächsten Schlag gelegt, damit sie das Metronom nicht stören.
 const TONES = { 2: [523.25, 659.25], 3: [659.25, 783.99], 4: [783.99, 1046.5], record: [523.25, 659.25, 783.99, 1046.5] };
@@ -1420,6 +1427,7 @@ function reward(kind) {
 
 // ---------- Ablauf ----------
 let run = null;      // laufende Übung
+const busy = () => run || starting || mic || probe; // es läuft schon etwas
 let shown = null;    // ausgewertete Session
 let trendShown = '', shownGame = false, bestShown = 0, scoreShown = null, autoStopAt = 0;
 let starting = false, wakeLock = null, skipCal = false;
@@ -1453,9 +1461,7 @@ async function start(mode) {
     const cal = mode === 'cal', check = mode === 'check', plain = mode === 'play', game = plain && settings.mode === 'punkte';
     const bpm = cal ? CAL_BPM : check ? CHECK_BPM : settings.bpm, n = plain ? settings.n : 1, beat = 60 / bpm;
     const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
-    master = ctx.createGain();
-    master.gain.value = settings.volume;
-    master.connect(ctx.destination);
+    master = openOutput(settings.volume);
     const t0 = ctx.currentTime + 0.25;
     const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset(), bars, pattern: exercise?.notes, click: plain ? clickKind() : 'all' });
     run = { mode, game, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && canSub(),
@@ -1609,11 +1615,10 @@ function renderHistory() {
   const days = new Set(list.map(e => dayOf(e.t))).size;
   setKpi('hCount', list.length, list.length === 1 ? 'Runde' : 'Runden');
   $('hDays').textContent = `an ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
-  $('historyTable').tBodies[0].replaceChildren(...list.slice(-HISTORY_ROWS).reverse().map(e => {
-    const tr = document.createElement('tr'), when = new Date(e.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
-    tr.append(...[when, MODE_NAMES[e.mode], e.bpm, Math.round(e.acc), Math.round(e.mean) || 0, '± ' + Math.round(e.sd), Math.round(e.rate * 100) + ' %'].map(v => { const td = document.createElement('td'); td.textContent = v; return td; }));
-    return tr;
-  }));
+  fillTable('historyTable', list.slice(-HISTORY_ROWS).reverse().map(e => [
+    new Date(e.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }),
+    MODE_NAMES[e.mode], e.bpm, Math.round(e.acc), Math.round(e.mean) || 0, '± ' + Math.round(e.sd), Math.round(e.rate * 100) + ' %',
+  ]));
   drawHistory();
 }
 const historyList = () => rounds.filter(e => historyGroup(e) === historyPick.group && tempoBand(e.bpm) === historyPick.band);
@@ -1705,10 +1710,25 @@ function fillList(id, rows) {
     return row;
   }));
 }
+// Tabellenzeilen: je Zeile die Texte ihrer Zellen
+function fillTable(id, rows) {
+  $(id).tBodies[0].replaceChildren(...rows.map(cells => {
+    const tr = document.createElement('tr');
+    tr.append(...cells.map(text => {
+      const td = document.createElement('td');
+      td.textContent = text;
+      return td;
+    }));
+    return tr;
+  }));
+}
 const CAL_NOTE = $('calNote').textContent;
 function showDetails(rows, note = CAL_NOTE) { fillList('calList', rows); $('calNote').textContent = note; $('calDetails').hidden = false; }
 const goHome = text => { show(home); say(text); $(home === 'prefs' ? 'prefsTitle' : 'start').focus(); };
 const keepOffset = () => goHome('Der bisherige Versatz bleibt.');
+const backButton = ['Zurück', () => goHome('')];
+const offsetButton = ms => [`Versatz auf ${ms} ms setzen`, () => { setOffset(ms); goHome(`Versatz auf ${ms} ms gesetzt.`); }];
+const askForMic = cancel => calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', [['Abbrechen', cancel]]);
 
 function offerCalibration(skipLabel = 'Zurück', skip = keepOffset) {
   const { noun, near } = source(), sound = settings.source === 'sound';
@@ -1736,7 +1756,6 @@ function showCalibration(cal) {
 
 // ---------- Messung per Mikrofon ----------
 let mic = null; // laufende Messung
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Nimmt bis zu 90 s auf, restart() beginnt von vorn. read() liefert einen Ausschnitt in Audiozeit, onBlock jeden Block sofort.
 async function openRecorder(stream, onBlock) {
@@ -1768,6 +1787,7 @@ async function openRecorder(stream, onBlock) {
 
 // Die Sprachfilter des Browsers würden Klicks und Anschläge verfälschen.
 const openMic = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+const stopStream = stream => stream?.getTracks().forEach(track => track.stop());
 const micError = e => e.name === 'NotAllowedError' ? 'Der Zugriff auf das Mikrofon ist nicht erlaubt.'
   : e.name === 'NotFoundError' ? 'Es wurde kein Mikrofon gefunden.' : e.message;
 
@@ -1780,7 +1800,7 @@ const openEar = () => ear ? Promise.resolve(ear) : earOpening ??= (async () => {
       for (const at of detector.push(frame, block, strikeLevel(settings.sens))) onSound(at / ctx.sampleRate);
     });
     ear = { ...rec, stream };
-  } catch (e) { stream.getTracks().forEach(track => track.stop()); throw e; }
+  } catch (e) { stopStream(stream); throw e; }
   stream.getTracks()[0].onended = () => { closeEar(); if (run) $('hint').textContent = 'Mikrofon getrennt'; };
   const opened = ear;
   if (settings.source !== 'sound') closeEar();
@@ -1788,7 +1808,7 @@ const openEar = () => ear ? Promise.resolve(ear) : earOpening ??= (async () => {
 })().finally(() => { earOpening = null; });
 function closeEar() {
   ear?.close();
-  ear?.stream.getTracks().forEach(track => track.stop());
+  stopStream(ear?.stream);
   ear = null;
 }
 
@@ -1816,9 +1836,9 @@ async function tryMic() {
 }
 
 async function micCalibrate() {
-  if (mic || run || starting || probe) return;
+  if (busy()) return;
   const m = mic = { presses: [], aborted: false };
-  const cancel = [['Abbrechen', () => { m.aborted = true; keepOffset(); }]];
+  const abort = () => { m.aborted = true; keepOffset(); }, cancel = [['Abbrechen', abort]];
   const wait = async done => {
     while (!done()) {
       await sleep(30);
@@ -1831,7 +1851,7 @@ async function micCalibrate() {
   try {
     if (!await inputReady()) fail('Zum Kalibrieren wird ein MIDI-Eingang benötigt.');
     const sound = settings.source === 'sound';
-    calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', cancel);
+    askForMic(abort);
     if (!sound) stream = await openMic();
     if (m.aborted) throw m;
     await prepareAudio();
@@ -1839,15 +1859,13 @@ async function micCalibrate() {
     rec = sound ? await openEar() : await openRecorder(stream);
     if (m.aborted) throw m;
     rec.restart();
-    out = ctx.createGain();
-    out.gain.value = Math.max(0.5, settings.volume);
-    out.connect(ctx.destination);
+    out = openOutput(Math.max(0.5, settings.volume));
     const template = clicks.accent.getChannelData(0), rate = ctx.sampleRate;
 
     const measureClicks = async (count, title) => {
       calView(title, [], 'Bitte kurz still sein und nichts spielen.', cancel);
       const t0 = ctx.currentTime + 0.4, times = Array.from({ length: count }, (_, i) => t0 + i * 0.6);
-      for (const t of times) { const src = ctx.createBufferSource(); src.buffer = clicks.accent; src.connect(out); src.start(t); }
+      for (const t of times) playAt(clicks.accent, out, t);
       await wait(() => {
         setText('calBig', `${times.filter(t => t <= ctx.currentTime).length} / ${count}`);
         return ctx.currentTime > times.at(-1) + 0.75;
@@ -1901,7 +1919,7 @@ async function micCalibrate() {
   } finally {
     if (rec !== ear) rec?.close();
     out?.disconnect();
-    stream?.getTracks().forEach(track => track.stop());
+    stopStream(stream);
     if (mic === m) mic = null;
   }
 }
@@ -1914,18 +1932,18 @@ let take = null;  // ausgewertete Prüfrunde
 
 function offerCheck() {
   calView('Prüfrunde', [], 'Du spielst 8 Takte Viertel bei 60 BPM, ausgewertet wie im normalen Spiel. Das Mikrofon nimmt Klick und Tasten gemeinsam auf, danach siehst du, ob Programm und Aufnahme übereinstimmen. In jedem zweiten Takt schweigt der Klick, spiel dann einfach weiter. Der Klick muss im Mikrofon zu hören sein, nutze also Lautsprecher oder lege den Kopfhörer daneben.',
-    [['Prüfrunde starten', checkRound], ['Zurück', () => goHome('')]]);
+    [['Prüfrunde starten', checkRound], backButton]);
 }
 
 async function checkRound() {
-  if (mic || run || starting || probe) return;
+  if (busy()) return;
   const p = probe = { stream: null, rec: null, delays: [] };
   const stillOn = () => probe === p;
   try {
     if (!await inputReady()) throw new Error('Für die Prüfrunde wird ein MIDI-Eingang benötigt.');
-    calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', [['Abbrechen', () => { closeProbe(); goHome(''); }]]);
+    askForMic(() => { closeProbe(); goHome(''); });
     const stream = await openMic();
-    if (!stillOn()) return stream.getTracks().forEach(track => track.stop());
+    if (!stillOn()) return stopStream(stream);
     p.stream = stream;
     await prepareAudio();
     if (!stillOn()) return;
@@ -1939,12 +1957,12 @@ async function checkRound() {
 }
 function closeProbe() {
   probe?.rec?.close();
-  probe?.stream?.getTracks().forEach(track => track.stop());
+  stopStream(probe?.stream);
   probe = null;
 }
 function checkFailed(text) {
   closeProbe();
-  calView('Prüfrunde nicht gelungen', [], text, [['Nochmal', checkRound], ['Zurück', () => goHome('')]]);
+  calView('Prüfrunde nicht gelungen', [], text, [['Nochmal', checkRound], backButton]);
 }
 
 async function finishCheck(session, completed) {
@@ -1979,7 +1997,7 @@ function showCheck(r, rows, delays) {
   $('checkTitle').textContent = title;
   $('checkText').textContent = text;
   const actions = [['Nochmal prüfen', checkRound], ['Zurück zu Gerät und Klang', () => goHome('')]];
-  if (r.verdict === 'off') actions.unshift([`Versatz auf ${r.offsetMs} ms setzen`, () => { setOffset(r.offsetMs); goHome(`Versatz auf ${r.offsetMs} ms gesetzt.`); }]);
+  if (r.verdict === 'off') actions.unshift(offsetButton(r.offsetMs));
   setButtons('checkActions', actions);
   fillList('checkList', [
     ['Unterschied', `${fmtMs(r.diff)} ms`, `± ${fmtMs(r.sd)}`],
@@ -1990,11 +2008,7 @@ function showCheck(r, rows, delays) {
     ['Eingestellter Versatz', `${s.offsetMs} ms`, ''],
     ['Zustellung', `${fmtMs(median(delays))} ms`, `${fmtMs(Math.min(...delays))} bis ${fmtMs(Math.max(...delays))}`],
   ]);
-  $('checkTable').tBodies[0].replaceChildren(...rows.map(b => {
-    const tr = document.createElement('tr');
-    tr.append(...[beatName(b.k), fmtMs(b.prog), fmtMs(b.heard), fmtMs(b.prog - b.heard)].map(v => { const td = document.createElement('td'); td.textContent = v; return td; }));
-    return tr;
-  }));
+  fillTable('checkTable', rows.map(b => [beatName(b.k), fmtMs(b.prog), fmtMs(b.heard), fmtMs(b.prog - b.heard)]));
   show('check');
   drawWave();
   $('checkTitle').focus();
@@ -2043,7 +2057,7 @@ const playBeat = speed => { const c = take.s.time(take.beats[take.i].k) + take.l
 let bench = null; // laufender oder zuletzt gezeigter Vergleich
 function offerBench() {
   calView('MIDI und Audio vergleichen', [], 'Der Klick kommt aus dem Lautsprecher, das Mikrofon nimmt ihn zusammen mit deinen Schlägen auf. Spiel gleichmäßig im Sekundentakt: ein Schlag auf den Klick, einer genau in die Mitte bis zum nächsten. Verglichen werden die Schläge in der Mitte, denn auf dem Klick überdecken sich beide Geräusche. Stell das Mikrofon nah an das Pad und schalte den Klang des Pads aus, damit nur der Schlag selbst zu hören ist.',
-    [['Vergleich starten', runBench], ['Zurück', () => goHome('')]]);
+    [['Vergleich starten', runBench], backButton]);
 }
 const BENCH_WHY = {
   fast: 'Zu dicht am Schlag davor, die Geräusche überlagern sich.',
@@ -2051,22 +2065,19 @@ const BENCH_WHY = {
 };
 
 async function runBench() {
-  if (mic || run || starting || probe) return;
+  if (busy()) return;
   const m = mic = { presses: [], done: false, aborted: false };
-  const leave = () => { m.aborted = true; goHome(''); };
   let stream, rec, out;
   try {
     if (!await inputReady()) throw new Error('Für den Vergleich wird ein MIDI-Eingang benötigt.');
-    calView('Mikrofon freigeben', [], 'Erlaube im Browser den Zugriff auf das Mikrofon.', [['Abbrechen', leave]]);
+    askForMic(() => { m.aborted = true; goHome(''); });
     stream = await openMic();
     if (m.aborted) return;
     await prepareAudio();
     if (m.aborted) return;
     rec = await openRecorder(stream);
     if (m.aborted) return;
-    out = ctx.createGain();
-    out.gain.value = Math.max(0.5, settings.volume);
-    out.connect(ctx.destination);
+    out = openOutput(Math.max(0.5, settings.volume));
     rec.restart();
     const live = bench = new LiveCompare(ctx.currentTime + 0.5, getOffset(), clicks.accent.getChannelData(0), ctx.sampleRate, rec.read);
     m.finish = () => { m.done = true; };
@@ -2083,10 +2094,7 @@ async function runBench() {
       await sleep(30);
       sampleClock();
       const now = ctx.currentTime;
-      for (; live.clickTime(next) < now + 0.3; next++) {
-        const src = ctx.createBufferSource();
-        src.buffer = clicks.accent; src.connect(out); src.start(live.clickTime(next));
-      }
+      for (; live.clickTime(next) < now + 0.3; next++) playAt(clicks.accent, out, live.clickTime(next));
       live.listen(now);
       if (!live.click) {
         m.presses.length = 0;
@@ -2109,11 +2117,11 @@ async function runBench() {
     }
     finishBench();
   } catch (e) {
-    if (!m.aborted) calView('Vergleich nicht gelungen', [], micError(e), [['Nochmal', runBench], ['Zurück', () => goHome('')]]);
+    if (!m.aborted) calView('Vergleich nicht gelungen', [], micError(e), [['Nochmal', runBench], backButton]);
   } finally {
     rec?.close();
     out?.disconnect();
-    stream?.getTracks().forEach(track => track.stop());
+    stopStream(stream);
     if (mic === m) mic = null;
   }
 }
@@ -2132,11 +2140,7 @@ function showBench(final = false) {
     ['Eingestellter Versatz', `${bench.offsetMs} ms`, ''],
     ['Klick im Mikrofon', bench.click ? `${fmtMs(bench.click.mean)} ms` : '–', bench.click ? `± ${fmtMs(bench.click.sd)}` : ''],
   ]);
-  $('benchTable').tBodies[0].replaceChildren(...rows.map((row, i) => {
-    const tr = document.createElement('tr');
-    tr.append(...[i + 1, fmtMs(row.prog), fmtMs(row.heard), fmtMs(diff(row))].map(v => { const td = document.createElement('td'); td.textContent = v; return td; }));
-    return tr;
-  }).reverse());
+  fillTable('benchTable', rows.map((row, i) => [i + 1, fmtMs(row.prog), fmtMs(row.heard), fmtMs(diff(row))]).reverse());
 }
 
 function drawBench() {
@@ -2155,7 +2159,7 @@ function drawBench() {
 
 function finishBench() {
   showBench(true);
-  const r = bench.result(), again = ['Nochmal vergleichen', runBench], back = ['Zurück', () => goHome('')];
+  const r = bench.result(), again = ['Nochmal vergleichen', runBench];
   const both = r.verdict === 'few' ? '' : `Im Mittel liegst du laut MIDI ${fmtDev(r.prog)} und laut Audio ${fmtDev(r.heard)}.`;
   const [title, text] = {
     few: ['Zu wenige Schläge', `Verglichen wurden ${r.count}, nötig sind mindestens 6. Es zählen nur Schläge in der Mitte zwischen zwei Klicks.`],
@@ -2165,8 +2169,7 @@ function finishBench() {
   }[r.verdict];
   $('benchTitle').textContent = title;
   $('benchText').textContent = text;
-  setButtons('benchActions', r.verdict === 'off'
-    ? [[`Versatz auf ${r.offsetMs} ms setzen`, () => { setOffset(r.offsetMs); goHome(`Versatz auf ${r.offsetMs} ms gesetzt.`); }], again, back] : [again, back]);
+  setButtons('benchActions', [...(r.verdict === 'off' ? [offsetButton(r.offsetMs)] : []), again, backButton]);
   $('benchTitle').focus();
 }
 
@@ -2242,7 +2245,7 @@ function strike(at, note) {
   probe?.delays.push(performance.now() - at);
   mic?.presses.push(at);
   if (run) register(toAudio(at), note);
-  if (run || starting || mic || probe || settings.source !== 'midi' || !['setup', 'review'].includes(document.body.dataset.view)) startTaps.block(at);
+  if (busy() || settings.source !== 'midi' || !['setup', 'review'].includes(document.body.dataset.view)) startTaps.block(at);
   else if (startTaps.add(at, note)) {
     // Ohne einen Klick auf die Seite lässt der Browser keinen Ton zu.
     if (navigator.userActivation?.hasBeenActive === false) say('Klick einmal auf die Seite, danach startet auch das Pad.');
@@ -2998,13 +3001,18 @@ function drawCalibration(c) {
 
 // ---------- Bedienung ----------
 const unitName = n => UNITS.find(u => u.n === n).name;
-for (const u of UNITS) {
+// Ein Feld einer Auswahl mit offen nebeneinander stehenden Möglichkeiten
+function addRadio(id, name, checked, pick) {
   const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span');
-  input.type = 'radio'; input.name = 'unit'; input.value = u.n; input.checked = u.n === settings.n;
+  input.type = 'radio'; input.name = name; input.checked = checked; input.onchange = pick;
+  label.append(input, span); $(id).append(label);
+  return { input, span };
+}
+for (const u of UNITS) {
+  const { input, span } = addRadio('units', 'unit', u.n === settings.n, () => { settings.n = u.n; save(); renderTask(); });
+  input.value = u.n;
   input.setAttribute('aria-label', u.name);
-  span.innerHTML = unitIcon(u.n); span.append(u.name); label.append(input, span);
-  input.onchange = () => { settings.n = u.n; save(); renderTask(); };
-  $('units').append(label);
+  span.innerHTML = unitIcon(u.n); span.append(u.name);
 }
 function setBpm(v) {
   settings.bpm = Math.max(30, Math.min(240, Math.round(v) || settings.bpm));
@@ -3024,14 +3032,9 @@ $('tap').onpointerdown = e => {
   if (taps.length > 1) setBpm(60000 * (taps.length - 1) / (taps.at(-1) - taps[0]));
 };
 
-// Auswahl mit offen nebeneinander stehenden Möglichkeiten: [Wert, Beschriftung]
+// options: [Wert, Beschriftung]
 function segment(id, options, value, pick) {
-  for (const [v, text] of options) {
-    const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span');
-    input.type = 'radio'; input.name = id; input.checked = v === value;
-    input.onchange = () => { pick(v); save(); showSetup(); };
-    span.textContent = text; label.append(input, span); $(id).append(label);
-  }
+  for (const [v, text] of options) addRadio(id, id, v === value, () => { pick(v); save(); showSetup(); }).span.textContent = text;
 }
 // Auswahlliste mit denselben Angaben wie segment
 function choose(id, options, value, pick) {
@@ -3151,8 +3154,8 @@ $('timeline').onpointermove = e => {
   if (!points.length) return;
   const px = e.offsetX;
   const p = points.reduce((a, b) => Math.abs(b.x - px) < Math.abs(a.x - px) ? b : a);
-  const n = shown.n, beat = Math.floor(p.k / n);
-  $('readout').textContent = `Takt ${Math.floor(beat / BEATS) + 1}, Schlag ${beat % BEATS + 1}${n > 1 ? `, Note ${p.k % n + 1}` : ''}: ${p.text}`;
+  const n = shown.n;
+  $('readout').textContent = `${beatName(Math.floor(p.k / n))}${n > 1 ? `, Note ${p.k % n + 1}` : ''}: ${p.text}`;
 };
 $('timeline').onpointerleave = () => { $('readout').textContent = ''; };
 
