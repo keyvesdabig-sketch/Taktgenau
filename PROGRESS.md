@@ -14,14 +14,15 @@ Geplantes steht in `ROADMAP.md`.
 ## Fertig
 
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
-- Metronom mit Einzähler und zuschaltbarer Unterteilung
+- Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
+- Bei Klick mit Pausen zeigt die Auswertung, ob das Tempo in der Stille gehalten wurde, und hinterlegt die stillen Takte in der Zeitachse
 - MIDI-Eingang wählbar, Versatz je Eingang gespeichert
 - Eingabe wählbar: MIDI, Computertastatur, Maus (auch Touch) oder Mikrofon mit Empfindlichkeit und Test; Versatz je Eingabe. Der Klaviermodus braucht MIDI.
 - Kalibrierung per Mikrofon: misst Klick und Tastengeräusch in derselben Aufnahme, ohne dass man im Takt spielen muss; wird vor dem ersten Start angeboten
 - Ersatz ohne Mikrofon: zum Klick spielen, endet, sobald der Wert genau genug ist, mit Gegentest
 - Prüfrunde: 8 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild und Anhören
 - Ansichten: Startseite, Spielen, Auswertung, Einstellungen, dazu Kalibrierung und Prüfrunde
-- Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Unterteilung
+- Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Klickart mit Unterteilung
 - Einstellungen auf eigener Seite: Keyboard (Eingang, Kalibrierung, Prüfrunde, Versatz von Hand), Klang, Wertung
 - Zwei Modi: „Treffer in Folge“ (früher „Serie“; Treffer in Folge, Skala, Taktfelder) und „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
 - Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen
@@ -63,7 +64,10 @@ Geplantes steht in `ROADMAP.md`.
 - Treffen im Einzähler vier Schläge auf 5 ms gleichmäßig ein, hört das Mikrofon den Klick. Das Programm rät dann zu Kopfhörern.
 - Verpasste Noten und das Rundenende warten den Versatz ab, weil Schläge vom Mikrofon später eintreffen.
 - Bei Tastatur als Eingabe zählt auch die Leertaste als Anschlag. Esc stoppt immer.
-- Rekorde gelten für alle Eingaben gemeinsam.
+- Rekorde gelten für alle Eingaben gemeinsam, aber je Klickart einzeln. Die früheren gelten für „jeder Schlag“.
+- Klick mit Pausen: Schlagpunkte und Noten laufen in der Stille weiter (so gewünscht), nur der Ton fehlt. Der Einzähler ist immer ganz zu hören. Bei „2 und 4“ ist die Unterteilung gesperrt, weil sie die fehlenden Schläge verriete.
+- Tempo in den Pausen: gemeinsame Steigung der Abweichungen über alle Pausen, jede Pause mit eigenem Ausgangswert. Die Lage zum Klick geht deshalb nicht ein. „Schneller“ oder „langsamer“ ab 1 % und nur, wenn es klar über der Streuung liegt, „gehalten“, wenn höchstens 3 % möglich sind, sonst „nicht eindeutig“.
+- Bei steigendem Tempo mit 3+1 fällt die Pause in den vierten Takt, der für die Stufe nicht zählt.
 
 ## Offen
 
@@ -73,6 +77,7 @@ Geplantes steht in `ROADMAP.md`.
 - [ ] Getrennte Wertung mit echtem Spiel prüfen: Passen die Grenzen, und ist die Anzeige der eigenen Lage verständlich?
 - [ ] Computertastatur, Maus und Mikrofon am echten Gerät testen (bisher nur simuliert), beim Mikrofon vor allem Empfindlichkeit und ob der Versatz nach einem Neustart gleich bleibt
 - [ ] Tempo-Leiter, Klaviermodus und Klaviatur mit echtem Keyboard testen
+- [ ] Klick mit Pausen mit echtem Spiel prüfen: Ist das Ergebnis bei der eigenen Streuung oft genug eindeutig? (bisher nur simuliert)
 - [ ] Klaviermodus für beide Hände zusammen
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 

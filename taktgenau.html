@@ -280,7 +280,14 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
     </div>
     <div class="group">
       <div class="field" id="modeRow"><span class="name">Modus</span><div class="seg" id="mode" role="radiogroup" aria-label="Modus"></div></div>
-      <div class="field"><span class="name">Klick</span><div><label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label></div></div>
+      <div class="field">
+        <span class="name">Klick</span>
+        <div>
+          <div class="seg" id="click" role="radiogroup" aria-label="Klick"></div>
+          <select id="gap" aria-label="Länge der Pausen"></select>
+          <label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label>
+        </div>
+      </div>
     </div>
     <div id="task">
       <div id="sheet">
@@ -412,6 +419,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div id="scoreTile"><b id="kScore"></b><span id="kScoreLabel"></span></div>
       <div><b id="kRate"></b><span id="kRateLabel"></span></div>
       <div><b id="kPlace"></b><span id="kPlaceLabel"></span></div>
+      <div id="driftTile"><b id="kDrift"></b><span id="kDriftLabel"></span></div>
       <div><b id="kBest"></b><span>beste Serie</span></div>
       <div class="next">
         <p id="suggestion"></p>
@@ -431,6 +439,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <span><svg><rect x="2" y="2" width="8" height="8" fill="none" stroke="var(--ink2)" stroke-width="1.5"/></svg>ausgelassen</span>
         <span><svg><path d="M2 2L10 10M10 2L2 10" stroke="var(--ink2)" stroke-width="2"/></svg>zusätzlich</span>
         <span><svg><path d="M0 6H12" stroke="var(--in)" stroke-width="2" stroke-dasharray="4 3"/></svg>deine Lage, Band: Toleranz</span>
+        <span id="silentLegend"><svg><rect width="12" height="12" fill="var(--ink2)" opacity=".22"/></svg>Klick stumm</span>
       </div>
     </div>
     <div class="lower">
@@ -491,10 +500,21 @@ function placeName(ms) {
   return r <= PLACE_ON ? 'auf dem Klick' : `${r <= PLACE_FAR ? 'etwas' : 'deutlich'} ${ms < 0 ? 'früh' : 'spät'}`;
 }
 
+// Klickarten: 'all', 'backbeat' (2 und 4) oder Pausen als 'Takte mit Klick+Takte Stille'.
+const GAPS = { '3+1': '3 Takte Klick, 1 Takt Pause', '2+2': '2 Takte Klick, 2 Takte Pause', '1+1': '1 Takt Klick, 1 Takt Pause' };
+function silentBar(click, bar) {
+  if (!GAPS[click] || bar < 0) return false;
+  const [on, off] = click.split('+').map(Number);
+  return bar % (on + off) >= on;
+}
+// Der Einzähler (beat < 0) ist immer ganz zu hören.
+const clickOn = (click, beat) => beat < 0 || (click === 'backbeat' ? beat % 2 === 1 : !silentBar(click, Math.floor(beat / BEATS)));
+const clickName = click => click === 'backbeat' ? 'Klick auf 2 und 4' : GAPS[click] || '';
+
 // Zeiten in Sekunden, Abweichungen in ms. Negativ = zu früh.
 class Session {
-  constructor({ bpm, n, start, offsetMs = 0, bars = 0, pattern = null }) {
-    Object.assign(this, { bpm, n, start, offsetMs, bars, pattern });
+  constructor({ bpm, n, start, offsetMs = 0, bars = 0, pattern = null, click = 'all' }) {
+    Object.assign(this, { bpm, n, start, offsetMs, bars, pattern, click });
     this.limit = bars ? bars * BEATS * n : Infinity; // Anzahl Ziele einer festen Runde
     this.step = 60 / bpm / n;
     this.segs = [{ k: 0, t: start, bpm, step: this.step }]; // Abschnitte mit gleichem Tempo
@@ -559,6 +579,34 @@ class Session {
     }
     this.extras.push({ k, dev, note });
     return { k, dev, extra: true };
+  }
+
+  silent(k) { return silentBar(this.click, Math.floor(k / this.n / BEATS)); }
+  // Tempo ohne Klick: gemeinsame Steigung der Abweichungen über alle Pausen. Jede Pause hat ihren eigenen
+  // Ausgangswert, deshalb spielt die Lage zum Klick keine Rolle. factor 1,02 heißt 2 % schneller.
+  // Wer weit abdriftet, landet beim Nachbarn im Raster. Darum zählt, was zu den letzten drei Anschlägen passt.
+  drift() {
+    if (!GAPS[this.click]) return null;
+    const [on, off] = this.click.split('+').map(Number), gaps = new Map();
+    const strokes = [...this.hits].map(([k, dev]) => ({ k, dev })).concat(this.extras)
+      .filter(q => this.silent(q.k)).map(q => ({ ...q, t: this.time(q.k) + q.dev / 1000 })).sort((a, b) => a.t - b.t);
+    for (const { k, dev, t } of strokes) {
+      const gap = Math.floor(k / this.n / BEATS / (on + off)), pts = gaps.get(gap) || [], step = this.seg(k).step;
+      let d = dev / 1000;
+      if (pts.length) d -= Math.round((d - median(pts.slice(-3).map(p => p[1]))) / step) * step;
+      gaps.set(gap, [...pts, [t - d, d]]);
+    }
+    let sxx = 0, sxy = 0, syy = 0, df = -1;
+    for (const pts of gaps.values()) {
+      const mx = mean(pts.map(p => p[0])), my = mean(pts.map(p => p[1]));
+      for (const [x, y] of pts) { sxx += (x - mx) ** 2; sxy += (x - mx) * (y - my); syy += (y - my) ** 2; }
+      df += pts.length - 1;
+    }
+    if (df < 2) return { state: 'unclear' };
+    const slope = sxy / sxx, error = Math.sqrt(Math.max(0, syy - slope * sxy) / df / sxx) * (2 + 3 / df);
+    const size = Math.abs(slope);
+    const state = size >= 0.01 && size > error ? (slope < 0 ? 'faster' : 'slower') : size + error <= 0.03 ? 'held' : 'unclear';
+    return { state, factor: 1 / (1 + slope) };
   }
 
   // Eine zu Ende gespielte Runde wird ganz gewertet, auch an den Rändern.
@@ -690,19 +738,19 @@ function foldKey(midi, near, { lo, hi }) {
 }
 
 // Liefert, was gespielt wird, und wie lange.
-function describeTask({ n, bpm, bars, ladder, inc, exercise }) {
+function describeTask({ n, bpm, bars, ladder, inc, exercise, click }) {
   const what = [exercise?.task, UNITS.find(u => u.n === n).name, ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
-  if (ladder) return [what, `+${inc} je geschaffter Stufe, bis Stopp`];
-  if (!bars) return [what, 'bis Stopp'];
   const s = bars * BEATS * 60 / bpm;
-  return [what, `${bars} Takte, ` + (s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`)];
+  const long = ladder ? `+${inc} je geschaffter Stufe, bis Stopp` : !bars ? 'bis Stopp'
+    : `${bars} Takte, ` + (s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`);
+  return [what, [clickName(click), long].filter(Boolean).join(' · ')];
 }
 
 const factorFor = streak => streak >= 32 ? 4 : streak >= 16 ? 3 : streak >= 8 ? 2 : 1;
 const starsFor = rate => { const p = Math.round(rate * 100); return p >= 95 ? 3 : p >= 85 ? 2 : p >= 70 ? 1 : 0; };
 
-// Rekorde sind nur bei gleicher Einheit, Tempo, Toleranz und Rundenlänge vergleichbar.
-const recordKey = (n, bpm, tol, bars, exercise) => [n, bpm, tol, bars, ...(exercise ? [exercise] : [])].join('|');
+// Rekorde sind nur bei gleicher Einheit, Tempo, Toleranz, Rundenlänge und Klickart vergleichbar.
+const recordKey = (n, bpm, tol, bars, exercise, click = 'all') => [n, bpm, tol, bars, ...(exercise ? [exercise] : []), ...(click === 'all' ? [] : ['klick ' + click])].join('|');
 function updateRecord(records, key, score) {
   const previous = records[key] || 0, isNew = score > previous;
   if (isNew) records[key] = score;
@@ -997,7 +1045,7 @@ function compareTakes(rows, offsetMs) {
 const $ = id => document.getElementById(id);
 
 // ---------- Einstellungen ----------
-const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, source: 'midi', sens: 0.5, input: 'all', instrument: '', mode: '', bars: 8, ladder: false, inc: 5, exercise: '', key: 'C', hand: 'right', tones: true, records: {}, offsets: {} };
+const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, click: 'all', gap: '3+1', source: 'midi', sens: 0.5, input: 'all', instrument: '', mode: '', bars: 8, ladder: false, inc: 5, exercise: '', key: 'C', hand: 'right', tones: true, records: {}, offsets: {} };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('taktgenau') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
 const say = text => { $('message').textContent = $('prefsMessage').textContent = text; };
@@ -1011,6 +1059,11 @@ const SOURCES = {
 };
 if (!SOURCES[settings.source]) settings.source = 'midi';
 const source = () => SOURCES[settings.source];
+if (!['all', 'backbeat', 'gap'].includes(settings.click)) settings.click = 'all';
+if (!GAPS[settings.gap]) settings.gap = '3+1';
+const clickKind = () => settings.click === 'gap' ? settings.gap : settings.click;
+// Viertel haben keine Unterteilung, und bei 2 und 4 verriete sie die fehlenden Schläge.
+const canSub = () => settings.n > 1 && settings.click !== 'backbeat';
 
 // ---------- Audio und gemeinsame Zeitbasis ----------
 let ctx = null, master = null, clicks = null;
@@ -1118,15 +1171,15 @@ async function start(mode) {
     master.gain.value = settings.volume;
     master.connect(ctx.destination);
     const t0 = ctx.currentTime + 0.25;
-    const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset(), bars, pattern: exercise?.notes });
-    run = { mode, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && n > 1,
+    const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset(), bars, pattern: exercise?.notes, click: plain ? clickKind() : 'all' });
+    run = { mode, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && canSub(),
       cal: cal ? new Calibration(session) : null, ladder: plain && settings.ladder ? new Ladder(session, settings.tol, settings.inc) : null,
       recent: [], progress: cal ? null : new Progress(session, settings.tol) };
     run.timer = setInterval(tick, 25);
     tick();
     say('');
     run.title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
-    session.title = run.title;
+    session.title = [run.title, clickName(session.click)].filter(Boolean).join(', ');
     if (exercise) run.title = exercise.title; // beim Spielen genügt der kurze Titel
     $('playTitle').textContent = run.title;
     $('hint').textContent = cal ? source().cal
@@ -1161,8 +1214,8 @@ async function start(mode) {
 const roundBars = () => settings.ladder ? 0 : settings.bars;
 const currentExercise = () => settings.instrument === 'klavier' ? buildExercise(settings.exercise, settings.key, settings.hand) : null;
 // Vorsatz, weil Rekorde der früheren Wertung nach Klickabstand nicht vergleichbar sind.
-const currentKey = () => 'g|' + recordKey(settings.n, settings.bpm, settings.tol, settings.bars, currentExercise()?.id);
-const ladderKey = () => 'g|' + recordKey(settings.n, 'leiter', settings.tol, 0, currentExercise()?.id);
+const currentKey = () => 'g|' + recordKey(settings.n, settings.bpm, settings.tol, settings.bars, currentExercise()?.id, clickKind());
+const ladderKey = () => 'g|' + recordKey(settings.n, 'leiter', settings.tol, 0, currentExercise()?.id, clickKind());
 const beatAt = now => Math.floor(run.session.indexAt(now) / run.session.n) + BEATS; // zählt ab dem Einzähler
 const setLevel = factor => $('play').style.setProperty('--level', `var(--l${factor})`);
 
@@ -1176,8 +1229,8 @@ function tick() {
     const b = run.nextBeat, k = (b - BEATS) * s.n, t = s.time(k);
     if (t > ctx.currentTime + 0.3) break;
     if (s.bars && b >= BEATS * (1 + s.bars)) break;
-    if (run.mode !== 'check' || !silentBeat(k)) playClick(b % BEATS === 0 ? clicks.accent : clicks.beat, t);
-    if (run.sub && b >= BEATS) for (let i = 1; i < s.n; i++) playClick(clicks.sub, s.time(k + i));
+    if (run.mode === 'check' ? !silentBeat(k) : clickOn(s.click, b - BEATS)) playClick(b % BEATS === 0 ? clicks.accent : clicks.beat, t);
+    if (run.sub && b >= BEATS && !s.silent(k)) for (let i = 1; i < s.n; i++) playClick(clicks.sub, s.time(k + i));
     run.nextBeat++;
   }
   if (run.cal && (run.cal.phase === 'done' || run.cal.phase === 'error')) stop();
@@ -2122,10 +2175,10 @@ function staffSvg(exercise, n, bars) {
 
 function renderTask() {
   const exercise = currentExercise();
-  [$('taskText').textContent, $('taskLength').textContent] = describeTask({ ...settings, bars: roundBars(), exercise });
+  [$('taskText').textContent, $('taskLength').textContent] = describeTask({ ...settings, bars: roundBars(), exercise, click: clickKind() });
   $('staff').innerHTML = staffSvg(exercise, settings.n, exercise?.type === 'hanon' ? 2 : 1);
   $('taskKeys').hidden = !exercise;
-  $('sub').disabled = settings.n === 1; // Viertel haben keine Unterteilung
+  $('sub').disabled = !canSub();
   if (exercise && !$('setup').hidden) drawKeys('taskKeys', keyboardRange(exercise.notes), new Map(exercise.notes.map(q => [q.midi, q.name])));
 }
 
@@ -2139,6 +2192,12 @@ function drawTimeline() {
   const mid = (top + bottom) / 2;
   const from = s.time(s.first) - s.step, to = s.time(s.last + 1);
   const x = t => left + (t - from) / (to - from) * pw;
+  g.fillStyle = colors.ink2; g.globalAlpha = 0.22;
+  for (let k = s.first; k <= s.last; k++) if (s.silent(k)) {
+    const a = Math.max(left, x(s.time(k - 0.5)));
+    g.fillRect(a, top, Math.min(w, x(s.time(k + 0.5))) - a + 0.5, bottom - top);
+  }
+  g.globalAlpha = 1;
   // Das Band folgt der eigenen Lage. Bei der Tempo-Leiter wird es mit dem Tempo enger.
   const placeLine = [], toY = d => mid + Math.max(-max, Math.min(max, d)) / max * (bottom - top) / 2;
   let c = s.center(s.order[0]);
@@ -2227,6 +2286,18 @@ function setKpi(id, value, unit = '') {
 }
 
 let nextBpm = 0;
+const DRIFT = { faster: 'schneller in den Pausen', slower: 'langsamer in den Pausen', held: 'Tempo in den Pausen gehalten', unclear: 'Tempo in den Pausen nicht eindeutig' };
+function renderDrift(d) {
+  $('driftTile').hidden = $('silentLegend').hidden = !d;
+  if (!d) return;
+  const num = (v, o) => v.toLocaleString('de-DE', { maximumFractionDigits: 1, ...o });
+  // Bei steigendem Tempo gibt es keinen einzelnen Sollwert, deshalb in Prozent.
+  if (d.state === 'unclear') setKpi('kDrift', '–');
+  else if (shownLadder) setKpi('kDrift', num((d.factor - 1) * 100, { signDisplay: 'exceptZero' }), '%');
+  else setKpi('kDrift', num(shown.bpm * d.factor), d.state === 'held' ? 'BPM' : `statt ${shown.bpm} BPM`);
+  $('kDriftLabel').textContent = DRIFT[d.state];
+}
+
 function renderReview() {
   const st = shown.stats(settings.tol), m = Math.round(Math.abs(st.mean));
   $('reviewTitle').textContent = shown.title;
@@ -2237,6 +2308,7 @@ function renderReview() {
   $('kPlaceLabel').textContent = placeName(st.mean);
   $('kRateLabel').textContent = `gleichmäßig${shown.pattern ? ' und richtig' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
   $('kBest').textContent = bestShown;
+  renderDrift(shown.drift());
   const stars = st.expected < 16 ? 0 : starsFor(st.rate);
   $('kStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('kStars').setAttribute('aria-label', `${stars} von 3 Sternen`);
@@ -2410,6 +2482,10 @@ if (!EXERCISES[settings.exercise]) settings.exercise = Object.keys(EXERCISES)[0]
 segment('instrument', [['rhythmus', 'Nur Rhythmus'], ['klavier', 'Klavier']], settings.instrument, v => { settings.instrument = v; });
 segment('mode', [['serie', 'Treffer in Folge'], ['punkte', 'Punktejagd']], settings.mode, v => { settings.mode = v; });
 segment('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bars, v => { settings.bars = v; });
+segment('click', [['all', 'jeder Schlag'], ['backbeat', '2 und 4'], ['gap', 'mit Pausen']], settings.click, v => { settings.click = v; });
+for (const [id, name] of Object.entries(GAPS)) $('gap').append(new Option(name, id));
+$('gap').value = settings.gap;
+$('gap').onchange = e => { settings.gap = e.target.value; save(); renderTask(); };
 $('ladder').checked = settings.ladder;
 $('ladder').onchange = e => { settings.ladder = e.target.checked; save(); showSetup(); };
 segment('source', Object.entries(SOURCES).map(([id, s]) => [id, s.name]), settings.source, v => {
@@ -2429,6 +2505,7 @@ function showSetup() {
   for (const id of ['exercise', 'key', 'hand']) $(id).value = settings[id];
   $('ladderNote').textContent = settings.ladder ? 'je geschaffter Stufe, bis Stopp' : 'Tempo bleibt gleich';
   $('lengthRow').hidden = settings.ladder;
+  $('gap').hidden = settings.click !== 'gap';
   $('pianoRow').hidden = settings.instrument !== 'klavier';
   $('modeRow').hidden = settings.instrument === 'klavier'; // Klavier hat immer die Notenzeile
   $('pianoNote').hidden = settings.source === 'midi';

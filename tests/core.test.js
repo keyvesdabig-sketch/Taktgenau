@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, placeName, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, placeName, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -492,4 +492,49 @@ test('Tempo-Leiter steigt auch bei gleichmäßigem Spiel vor dem Klick', () => {
   const s = make({ n: 1, bpm: 60 }), l = new Ladder(s, 20, 5);
   play(s, 12, () => -50);
   assert.equal(l.advance(s.time(12)).passed, true);
+});
+
+test('Klickarten: Schläge, Pausen und voller Einzähler', () => {
+  const heard = (click, beats) => Array.from({ length: beats }, (_, b) => clickOn(click, b) ? 'x' : '.').join('');
+  assert.equal(heard('all', 8), 'xxxxxxxx');
+  assert.equal(heard('backbeat', 8), '.x.x.x.x');
+  assert.equal(heard('3+1', 32), 'xxxxxxxxxxxx....'.repeat(2));
+  assert.equal(heard('2+2', 16), 'xxxxxxxx........');
+  assert.equal(heard('1+1', 16), 'xxxx....xxxx....');
+  for (const click of ['all', 'backbeat', '3+1', '1+1']) for (let b = -4; b < 0; b++) assert.ok(clickOn(click, b));
+});
+
+// In jeder Pause läuft das Spiel mit dem Faktor f davon; dazu eine feste Lage und Streuung.
+const drifting = (f, { place = -50, noise = () => 0, ...o } = {}) => {
+  const s = make({ n: 1, bpm: 60, click: '3+1', ...o });
+  play(s, 64 * s.n, k => {
+    const inGap = Math.max(0, k / s.n % 16 - 12);
+    return place + noise(k) + inGap * 60 / s.bpm * 1000 * (1 / f - 1);
+  });
+  return s.drift();
+};
+test('Tempo in den Pausen: unabhängig von der Lage zum Klick', () => {
+  for (const [f, state] of [[1, 'held'], [1.03, 'faster'], [0.97, 'slower']]) for (const n of [1, 4]) {
+    const d = drifting(f, { n });
+    assert.equal(d.state, state); near(d.factor, f, 1e-4);
+  }
+  assert.equal(drifting(1.03, { place: 40 }).state, 'faster');
+});
+
+test('Tempo in den Pausen: Streuung und wenige Anschläge', () => {
+  const noise = k => [40, -40, -35, 38, -20][k % 5];
+  assert.equal(drifting(1, { noise, bpm: 120 }).state, 'unclear');
+  assert.equal(make().drift(), null);
+  assert.equal(make({ click: 'backbeat' }).drift(), null);
+  const s = make({ n: 1, click: '3+1' }); play(s, 14);
+  assert.equal(s.drift().state, 'unclear');
+  const later = make({ n: 1, bpm: 60, click: '2+2' }); play(later, 32);
+  later.setTempo(32, 65); for (let k = 32; k < 48; k++) later.add(later.time(k));
+  assert.equal(later.drift().state, 'held');
+});
+
+test('Rekorde und Zusammenfassung je Klickart', () => {
+  assert.equal(recordKey(4, 80, 20, 8, undefined, 'all'), recordKey(4, 80, 20, 8));
+  assert.equal(new Set(['all', 'backbeat', '3+1', '2+2'].map(c => recordKey(4, 80, 20, 8, 'scale-C', c))).size, 4);
+  assert.equal(describeTask({ n: 4, bpm: 80, bars: 8, click: 'backbeat' })[1], 'Klick auf 2 und 4 · 8 Takte, rund 24 Sekunden');
 });
