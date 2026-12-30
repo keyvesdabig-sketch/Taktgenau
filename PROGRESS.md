@@ -13,7 +13,7 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Fertig
 
-- Gestaltung „Notenblatt“: auf jeder Hauptseite oben ein weißes Blatt, darunter die Leiste mit dem wichtigsten Knopf rechts (Start, Stopp, nächstes Tempo)
+- Gestaltung „Notenblatt“: beim Spielen und in der Auswertung oben ein weißes Blatt, darunter die Leiste mit dem wichtigsten Knopf rechts (Stopp, nächstes Tempo); auf der Startseite ist das Blatt die Vorschau
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
 - Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
 - Bei Klick mit Pausen zeigt die Auswertung, ob das Tempo in der Stille gehalten wurde, und hinterlegt die stillen Takte in der Zeitachse
@@ -22,24 +22,25 @@ Geplantes steht in `ROADMAP.md`.
 - Kalibrierung per Mikrofon: misst Klick und Tastengeräusch in derselben Aufnahme, ohne dass man im Takt spielen muss; wird vor dem ersten Start angeboten
 - Ersatz ohne Mikrofon: zum Klick spielen, endet, sobald der Wert genau genug ist, mit Gegentest
 - Prüfrunde: 8 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild und Anhören
-- Live-Vergleich von MIDI und Audio (Einstellungen, Kalibrierung): zeigt je Schlag die Abweichung vom Klick laut MIDI und laut Aufnahme, dazu Unterschied, Verlauf und Mittelwerte; gedacht für ein Drum-Pad
-- Ansichten: Startseite, Spielen, Auswertung, Verlauf, Einstellungen, dazu Kalibrierung, Prüfrunde und Live-Vergleich
-- Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Klickart mit Unterteilung
-- Einstellungen auf eigener Seite: Keyboard (Eingang, Kalibrierung, Prüfrunde, Versatz von Hand), Klang, Wertung
+- Live-Vergleich von MIDI und Audio (Gerät und Klang, Kalibrierung prüfen): zeigt je Schlag die Abweichung vom Klick laut MIDI und laut Aufnahme, dazu Unterschied, Verlauf und Mittelwerte; gedacht für ein Drum-Pad
+- Ansichten: Startseite, Spielen, Auswertung, Verlauf, Gerät und Klang, dazu Kalibrierung, Prüfrunde und Live-Vergleich
+- Startseite in getrennten Bereichen: „Übung einstellen“ (Instrument, bei Klavier Tonfolge mit Tonart und Hand, Notenwert, Tempo, Ablauf), „Vorschau“ ohne Bedienelemente, Start über die ganze Breite, darunter der Tipp. „Ablauf“ zeigt Länge, Tempoänderung, Klickart, Unterteilung, Modus und Toleranz offen als Felder. Über dem Notenbild steht, was in der Runde passiert: Länge mit ungefährer Dauer und Klick. Modus und Toleranz fehlen dort, weil sie nur die Wertung betreffen. Start bleibt immer im Bild. Auf dem Handy sind Verlauf und „Gerät und Klang“ Symbole.
+- „Gerät und Klang“ auf eigener Seite (früher „Einstellungen“): Eingabe (Gerät, Eingang, Kalibrierung) und Klang. Prüfrunde und Live-Vergleich stehen eingeklappt unter „Kalibrierung prüfen“, daneben „Versatz von Hand ändern“.
 - Zwei Modi: „Training“ (Standard, auch für bestehende Nutzer): laufende Noten, Lageskala und Genauigkeit, ohne Punkte, Faktor, Sterne, Rekorde und Belohnungstöne. Dazu das Spiel „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
 - Laufzeile mit Wertung je Anschlag, in der Punktejagd mit Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um den Klick. Unter dem Blatt steht der Fortschritt der Runde je Takt.
 - Runden mit 8 oder 16 Takten oder endlos
 - Tempo-Leiter (auf der Startseite „Tempoänderung: steigend“, ab Werk aus): läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
-- Aufgabe auf der Startseite als großes Notenbild im Blatt: Umschalter „Nur Rhythmus / Klavier“, bei Klavier daneben Übung, Tonart und Hand, erster Takt (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; ohne Klavier der Rhythmus auf einer Linie
+- Vorschau auf der Startseite: erster Takt (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; ohne Klavier der Rhythmus auf einer Linie
 - Einheiten als Noten statt als Zahlen
 - Laufzeile im Klaviermodus als laufende Notenzeile mit Schlüssel, Vorzeichen, Balken und Fingersatz; rechts eine senkrechte Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen (unter 700 px Breite ausgeblendet) Die nächste Taste ist ganz gelb gefärbt.
-- Auswertung mit Fazit, Genauigkeit, Vergleich mit den letzten Runden, Trefferquote, Zeitachse, Profil pro Position und Tempovorschlag; in der Punktejagd zusätzlich Sterne, Punkte und beste Serie
-- Verlauf auf eigener Seite: Genauigkeit, Lage und Streuung je Runde, Auswahl nach Übung und Tempo, Tabelle der letzten 20 Runden mit Modus (in den Bildern: Training gefüllt, Spiel hohl), Sichern und Laden als Datei
+- Auswertung mit Fazit, Vorschlag, Vergleich mit den letzten Runden, Zeitachse und drei Hauptwerten: Genauigkeit, Lage, Streuung. In der Punktejagd zusätzlich Sterne, Punkte, Trefferquote und beste Serie, bei steigendem Tempo die Trefferquote je Tempo. Alles Weitere (Trefferquote im Training, Gleichmäßigkeit, ausgelassene und zusätzliche Noten, Profile) steht im aufklappbaren Bereich „Details“, der sich merkt, ob er offen ist.
+- Bis 760 px Breite bleiben Start und in der Auswertung „Nochmal“ mit dem Vorschlag unten im Bild stehen
+- Verlauf auf eigener Seite: Genauigkeit, Lage und Streuung je Runde, Auswahl nach Übung und Tempo, Tabelle der letzten 20 Runden mit Modus (in den Bildern: Training gefüllt, Spiel hohl), Sichern und Laden als Datei. Bilder ab der zweiten Runde über die volle Breite; bis zur zehnten steht dort, wie viele Runden bis zum Vergleich mit dem Anfang fehlen
 
 ## Entscheidungen
 
-- Blätter und Zeichenflächen sind immer hell. Bei dunklem Systemdesign wird nur die Umgebung dunkel. Das ersetzt die frühere Regel, dass die Spielansicht immer dunkel ist: Das Blatt soll beim Start stehen bleiben.
+- Blätter und Zeichenflächen sind immer hell. Bei dunklem Systemdesign wird nur die Umgebung dunkel. Das ersetzt die frühere Regel, dass die Spielansicht immer dunkel ist.
 - Schrift bleibt Bahnschrift, damit nichts eingebettet werden muss.
 - Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Im Schnitt deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
@@ -73,8 +74,9 @@ Geplantes steht in `ROADMAP.md`.
 - Rückmeldung in der Notenzeile über die Notenköpfe: Treffer in der Stufenfarbe; daneben gegangene Anschläge orange an der wirklich gespielten Stelle und Tonhöhe, die Vorgabe wird blass; ausgelassen blass; zusätzlich orange und hohl.
 - Anschläge aus anderen Oktaven erscheinen auf der gezeigten Klaviatur in der Oktave der Übung.
 - Das Fingerprofil setzt voraus, dass der angezeigte Fingersatz gespielt wird. MIDI überträgt keine Finger.
-- Instrument, Tempoänderung, Länge und Modus sind getrennte Fragen. Die Länge entfällt bei steigendem Tempo, der Modus gilt für beide Instrumente. Alte gespeicherte Werte werden beim ersten Laden übernommen. Übung, Tonart und Hand bleiben gemerkt, wenn „Nur Rhythmus“ gewählt ist.
-- Kalibrierung und Prüfrunde führen dorthin zurück, wo sie gestartet wurden: in die Einstellungen oder, beim Angebot vor dem ersten Start, auf die Startseite.
+- Die Startseite folgt der Reihenfolge einstellen, sehen, starten. Was zur Übung gehört, steht dort, was zu Gerät und Klang gehört, im Menü. „Drums“ bleibt als Name für den geplanten Modus frei.
+- Instrument, Tempoänderung, Länge und Modus sind getrennte Fragen. Die Länge entfällt bei steigendem Tempo, der Modus gilt für beide Instrumente. Alte gespeicherte Werte werden beim ersten Laden übernommen. Übung, Tonart und Hand bleiben gemerkt, wenn „Rhythmus“ gewählt ist.
+- Kalibrierung und Prüfrunde führen dorthin zurück, wo sie gestartet wurden: zu „Gerät und Klang“ oder, beim Angebot vor dem ersten Start, auf die Startseite.
 - Mikrofon als Eingabe: Die Schläge werden direkt in der Audiozeit erkannt. Klick und Schlag laufen über dasselbe Mikrofon, deshalb ist die Verzögerung des Klicks in der Aufnahme schon der ganze Versatz. Das Mikrofon bleibt offen, solange es gewählt ist, weil sich seine Latenz beim Öffnen ändern kann. Zwischen zwei Schlägen müssen 40 ms liegen.
 - Treffen im Einzähler vier Schläge auf 5 ms gleichmäßig ein, hört das Mikrofon den Klick. Das Programm rät dann zu Kopfhörern.
 - Verpasste Noten und das Rundenende warten den Versatz ab, weil Schläge vom Mikrofon später eintreffen.
@@ -98,7 +100,8 @@ Geplantes steht in `ROADMAP.md`.
 - [ ] Klaviermodus für beide Hände zusammen
 - [ ] Training und Verlauf mit echtem Spiel über mehrere Tage prüfen (bisher nur simulierte Anschläge und erfundene Runden)
 - [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt
-- [ ] Weitere Befunde der UX-Analyse vom 30.12.2026: Auswertung entdoppeln (oben Genauigkeit, Lage, Streuung), Start und „Nochmal“ auf dem Handy am unteren Rand, Startseite mit eingeklappten Nebeneinstellungen (vorher Entwurf zeigen), Verlauf mit wenigen Runden, Diagnose in den Einstellungen gruppieren
+- [x] Befunde der UX-Analyse vom 30.12.2026 umgesetzt (Rückmeldung, Auswertung, Startseite, Handy, Verlauf mit wenigen Runden, Diagnose)
+- [ ] Angeheftete Knöpfe am echten Handy prüfen (bisher nur in nachgestellter Handybreite)
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten

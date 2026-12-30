@@ -52,14 +52,15 @@ input[type=range] { min-width: 0; }
 .panel { padding: 16px 20px; }
 canvas { display: block; width: 100%; }
 
-/* Gemeinsamer Aufbau: oben das Blatt, darunter die Leiste mit dem wichtigsten Knopf rechts */
-#setup, #play { min-height: calc(100vh - 40px); display: flex; flex-direction: column; gap: 14px; }
-#setup > .sheet, #play > .sheet { flex: 1; display: flex; flex-direction: column; }
+/* Gemeinsamer Aufbau. Beim Spielen oben das Blatt, darunter die Leiste mit Stopp rechts. */
+#setup, #play { display: flex; flex-direction: column; gap: 14px; }
+#play { min-height: calc(100vh - 40px); }
+#play > .sheet { flex: 1; display: flex; flex-direction: column; }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-.controls .main { flex: 1 1 200px; min-height: 52px; font-size: 22px; font-weight: 600; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .top h1 { margin-right: auto; }
 #prefs .top { margin-bottom: 14px; }
+.iconic svg { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: middle; }
 #device { display: flex; align-items: center; gap: 8px; color: var(--ink2); }
 #lamp { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line2); }
 #lamp.on { background: var(--in); border-color: var(--in); }
@@ -74,39 +75,39 @@ canvas { display: block; width: 100%; }
 .seg input:focus-visible + span, #units input:focus-visible + span { outline: 3px solid var(--in); outline-offset: 2px; }
 
 /* Startseite */
-.sheetHead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
-#pianoRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #pianoRow select { font-weight: 600; }
-#taskInfo { margin-left: auto; text-align: right; }
-#taskText { font-weight: 600; }
-#taskLength { color: var(--ink2); font-size: 15px; }
-#staff { flex: 1; display: flex; align-items: center; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; padding: 16px 0; }
-#staff svg { display: block; margin: 0 auto; flex: none; }
+#staff { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+#staff svg { display: block; margin: 0 auto; flex: none; max-height: 190px; }
 #staff .finger { font-weight: 600; }
-#taskKeys { height: 100px; }
+#taskKeys { height: 100px; margin-top: 12px; }
 #units { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
 #units span { padding: 7px 2px 6px; font-size: 15px; }
 #units svg { display: block; width: 66px; max-width: 100%; margin: 0 auto 2px; }
 .pick { display: flex; flex-direction: column; gap: 3px; flex: 1 1 150px; min-width: 0; color: var(--ink2); font-size: 15px; }
 .pick select { width: 100%; min-height: 52px; color: var(--ink); font-size: 17px; }
-.pick.tempo { flex: 3 1 400px; }
-.tempoRow { display: flex; align-items: center; gap: 12px; color: var(--ink); font-size: 17px; }
-.tempoRow button { min-height: 52px; min-width: 48px; }
-.tempoRow input[type=range] { flex: 1; }
-.stepper { display: flex; }
-.stepper button { font-size: 22px; padding: 0; }
-.stepper button:first-child { border-radius: 4px 0 0 4px; }
-.stepper button:last-child { border-radius: 0 4px 4px 0; }
-.stepper #bpm { width: 76px; min-height: 52px; margin: 0 -1px; border-radius: 0; padding: 0; text-align: center; font-size: 28px; font-weight: 600; appearance: textfield; }
+#exerciseBox, #preview { margin-top: 6px; }
+#exerciseBox .field { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--line); }
+#exerciseBox .field > * { min-width: 0; }
+#flow { align-items: flex-end; }
+#flow .pick { flex: 1 1 130px; }
+#flow :is(select, .check) { min-height: 40px; }
+.previewHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+#preview .sheet { margin-top: 6px; padding: 16px 28px; }
+#tempo button { min-width: 48px; min-height: 44px; }
+#slower, #faster { font-size: 22px; padding: 0; }
+#bpm { width: 74px; border: 0; background: transparent; padding: 0; text-align: center; font-size: 34px; line-height: 1; font-weight: 600; appearance: textfield; }
 #bpm::-webkit-inner-spin-button { display: none; }
-.stepper :focus-visible { position: relative; z-index: 1; }
+#bpmLabel { color: var(--ink2); }
+#start { min-height: 64px; font-size: 22px; font-weight: 600; position: sticky; bottom: 12px; z-index: 2; } /* bleibt sichtbar, wenn alles aufgeklappt ist */
+#setup .startHint { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; }
 .check { display: flex; align-items: center; gap: 8px; min-height: 52px; }
 .check input { width: 18px; height: 18px; }
 .check:has(input:disabled) { opacity: .5; }
-.startHint { color: var(--ink2); font-size: 14px; text-align: right; margin: 0; }
+.startHint { color: var(--ink2); font-size: 14px; margin: 0; }
+.result + .startHint { text-align: right; }
 .startHint:empty, #message:empty, #prefsMessage:empty { display: none; }
 
-/* Einstellungen */
+/* Gerät und Klang; .field auch auf der Startseite */
 #prefs { max-width: 720px; margin: 0 auto; }
 #prefs .panel, #prefsMessage { margin-bottom: 14px; }
 .field { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 10px; margin: 12px 0; }
@@ -120,8 +121,10 @@ canvas { display: block; width: 100%; }
 #sens { min-width: 140px; }
 #heard { color: var(--ink2); }
 #sourceNote { color: var(--ink2); font-size: 14px; }
-#manual summary { cursor: pointer; color: var(--ink2); }
-#manual p { color: var(--ink2); font-size: 14px; margin: 6px 0; }
+#prefs .extras { display: block; }
+.extra summary { cursor: pointer; color: var(--ink2); padding: 8px 0; }
+.extra p { color: var(--ink2); font-size: 14px; margin: 6px 0; }
+.extra > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; gap: 12px; margin: 8px 0; }
 #input { max-width: 100%; }
 #offset { width: 84px; }
 
@@ -193,6 +196,7 @@ canvas { display: block; width: 100%; }
 #history .panel { margin-bottom: 14px; }
 #historyNote { font-size: 18px; margin: 10px 0; }
 #historyNote:empty { display: none; }
+#historyFirst { margin: 14px 0; }
 #historyInfo { color: var(--ink2); font-size: 14px; margin-top: 10px; }
 #accChart, #placeChart { height: 220px; }
 #historyTable :is(th, td):nth-child(2) { text-align: left; padding-left: 16px; }
@@ -204,14 +208,21 @@ canvas { display: block; width: 100%; }
 #verdict { font-size: 28px; line-height: 1.25; max-width: 34em; margin: 4px 0; text-wrap: balance; }
 #suggestion { font-size: 18px; }
 #trend { color: var(--ink2); }
-#review:not(.gaming) .game { display: none; }
+#review:not(.gaming) .game, #review.gaming .training { display: none; }
+#tempoPanel, #more { margin-top: 14px; }
+#more summary { cursor: pointer; padding: 10px 0; font-size: 17px; font-weight: 600; }
+#more .lower { margin-top: 4px; }
+.dock { display: flex; gap: 10px; }
 .result { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; margin: 14px 0; }
 .result b { display: block; font-size: 38px; line-height: 1.1; font-weight: 600; }
 .result b small { font-size: 19px; font-weight: 400; color: var(--ink2); }
-.result > div > span { color: var(--ink2); font-size: 15px; }
+.result div > span { color: var(--ink2); font-size: 15px; }
 .result .actions { margin: 0 0 0 auto; }
 .result .actions button { min-height: 52px; font-size: 18px; }
 .result .actions .primary { min-width: 170px; }
+/* auf dem Rechner eine Reihe mit den übrigen Werten, auf dem Handy eine eigene Zeile */
+.key { display: contents; }
+.key i { font-style: normal; }
 #kStars { letter-spacing: 3px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .actions button { min-height: 48px; padding: 4px 20px; }
@@ -223,7 +234,6 @@ canvas { display: block; width: 100%; }
 .legend svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; overflow: visible; }
 .lower { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
 .lower > .panel { flex: 1 1 320px; }
-.lower > .wide { flex-basis: 100%; }
 #tempos { display: grid; gap: 8px; margin-top: 12px; }
 #tempos div { display: grid; grid-template-columns: 5em 1fr 10em; gap: 12px; align-items: center; }
 #tempos .bar { height: 16px; background: linear-gradient(90deg, transparent 90%, var(--line2) 90%, var(--line2) calc(90% + 2px), transparent 0) var(--page); }
@@ -239,14 +249,30 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
 @media (max-width: 760px) {
   main { padding: 12px; }
   .sheet { padding: 14px; }
-  #setup, #play { min-height: calc(100vh - 24px); gap: 12px; }
-  #taskInfo { margin-left: 0; text-align: left; }
+  #setup, #play { gap: 12px; }
+  #play { min-height: calc(100vh - 24px); }
   #taskKeys { height: 72px; }
   #units { grid-template-columns: repeat(4, 1fr); }
   .pick { flex-basis: 130px; }
-  .pick.tempo { flex-basis: 100%; }
-  .controls .main { flex-basis: 100%; }
+  .iconic { min-width: 44px; min-height: 44px; }
+  .iconic svg { display: inline; }
+  .iconic span { display: none; }
+  #device { order: 1; flex: 1; }
+  #connect { order: 2; }
+  .top:has(#device)::after { content: ''; order: 0; flex-basis: 100%; height: 0; } /* Gerät in die zweite Zeile */
+  /* Die wichtigste Taste bleibt unten im Bild. */
+  #start, .dock { position: fixed; z-index: 2; inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; box-shadow: 0 0 0 12px var(--page); }
+  .dock { background: var(--page); }
+  #start:hover { filter: none; } /* sonst dunkelt auch der Rand um die Taste ab */
+  #setup, #review { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  #message { scroll-margin-bottom: 90px; }
   .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #exerciseBox .field { grid-template-columns: 76px minmax(0, 1fr); gap: 4px 8px; padding: 7px 0; }
+  #exerciseBox #tempo { flex-wrap: nowrap; gap: 5px; }
+  #tempo span { white-space: nowrap; }
+  #tempo #bpm { width: 62px; }
+  #exerciseBox .wideField { grid-template-columns: minmax(0, 1fr); }
+  #preview .sheet { padding: 12px 14px; }
   .seg span { padding: 9px 12px; }
   #playTitle { font-size: 16px; }
   #beats { gap: 8px; }
@@ -266,6 +292,10 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   #verdict { font-size: 22px; }
   .result { gap: 12px 24px; }
   .result b { font-size: 30px; }
+  .key { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; width: 100%; }
+  .key b small { font-size: 15px; }
+  .key b { white-space: nowrap; }
+  .key i { display: none; }
   .result .actions { margin-left: 0; width: 100%; }
   .result .actions button { flex: 1 1 auto; }
   #ladderBox { flex-wrap: wrap; gap: 6px 10px; font-size: 15px; }
@@ -283,53 +313,58 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <h1>Taktgenau</h1>
       <div id="device"><span id="lamp" aria-hidden="true"></span><span id="deviceName">Kein Keyboard</span></div>
       <button id="connect" type="button">Keyboard verbinden</button>
-      <button id="toHistory" type="button">Verlauf</button>
-      <button id="toPrefs" type="button">Einstellungen</button>
+      <button id="toHistory" class="iconic" type="button" aria-label="Verlauf"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2V18H18M5 13L9 8L12 11L17 4"/></svg><span>Verlauf</span></button>
+      <button id="toPrefs" class="iconic" type="button" aria-label="Gerät und Klang"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6H9M14 6H18M2 14H5M10 14H18"/><circle cx="11.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg><span>Gerät und Klang</span></button>
     </div>
-    <div class="sheet" id="task">
-      <div class="sheetHead">
-        <div class="seg" id="instrument" role="radiogroup" aria-label="Instrument"></div>
-        <div id="pianoRow">
+    <div id="exerciseBox">
+      <h2>Übung einstellen</h2>
+      <div class="field"><span class="name">Instrument</span><div class="seg" id="instrument" role="radiogroup" aria-label="Instrument"></div></div>
+      <div class="field" id="pianoRow">
+        <span class="name">Tonfolge</span>
+        <div>
           <select id="exercise" aria-label="Übung"></select>
           <select id="key" aria-label="Tonart"></select>
           <select id="hand" aria-label="Hand"><option value="right">rechte Hand</option><option value="left">linke Hand</option></select>
           <span id="pianoNote">Braucht ein MIDI-Keyboard.</span>
         </div>
-        <div id="taskInfo"><p id="taskText"></p><p id="taskLength"></p></div>
       </div>
-      <div id="staff"></div>
-      <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
-    </div>
-    <div id="units" role="radiogroup" aria-label="Notenwert"></div>
-    <div class="controls">
-      <div class="pick tempo">
-        <label for="bpm" id="bpmLabel">Tempo in BPM</label>
-        <div class="tempoRow">
-          <div class="stepper">
-            <button id="slower" type="button" aria-label="5 BPM langsamer">−</button>
-            <input id="bpm" type="number" min="30" max="240" step="1">
-            <button id="faster" type="button" aria-label="5 BPM schneller">+</button>
-          </div>
-          <input id="bpmRange" type="range" min="30" max="240" step="1" aria-label="Tempo">
+      <div class="field wideField"><span class="name">Notenwert</span><div id="units" role="radiogroup" aria-label="Notenwert"></div></div>
+      <div class="field">
+        <span class="name">Tempo</span>
+        <div id="tempo">
+          <button id="slower" type="button" aria-label="5 BPM langsamer">−</button>
+          <span><input id="bpm" type="number" min="30" max="240" step="1"> <label for="bpm" id="bpmLabel"></label></span>
+          <button id="faster" type="button" aria-label="5 BPM schneller">+</button>
           <button id="tap" type="button">Tap</button>
         </div>
       </div>
-      <label class="pick">Tempoänderung<select id="ladder"></select></label>
-      <label class="pick" id="lengthRow">Länge<select id="length"></select></label>
+      <div class="field wideField">
+        <span class="name">Ablauf</span>
+        <div id="flow">
+          <label class="pick" id="lengthRow">Länge<select id="length"></select></label>
+          <label class="pick">Tempoänderung<select id="ladder"></select></label>
+          <label class="pick">Klick<select id="click"></select></label>
+          <label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label>
+          <label class="pick">Modus<select id="mode"></select></label>
+          <label class="pick">Toleranz für Treffer<select id="tol"></select></label>
+        </div>
+      </div>
     </div>
-    <div class="controls">
-      <label class="pick">Modus<select id="mode"></select></label>
-      <label class="pick">Klick<select id="click"></select></label>
-      <label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label>
-      <button id="start" class="primary main" type="button">Start</button>
+    <div id="preview">
+      <div class="previewHead"><h2>Vorschau</h2><p id="taskText"></p></div>
+      <div class="sheet" id="task">
+        <div id="staff"></div>
+        <canvas id="taskKeys" role="img" aria-label="Klaviatur mit den Tasten der Übung"></canvas>
+      </div>
     </div>
-    <p class="startHint"></p>
+    <button id="start" class="primary" type="button">Start</button>
     <p id="message" role="status"></p>
+    <p class="startHint"></p>
   </section>
 
   <section id="prefs" hidden>
     <div class="top">
-      <h1 id="prefsTitle" tabindex="-1">Einstellungen</h1>
+      <h1 id="prefsTitle" tabindex="-1">Gerät und Klang</h1>
       <button id="prefsDone" class="primary" type="button">Fertig</button>
     </div>
     <p id="prefsMessage" role="status"></p>
@@ -338,7 +373,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div class="field"><span class="name">Gerät</span><div class="seg" id="source" role="radiogroup" aria-label="Eingabe"></div></div>
       <div class="field"><span></span><p id="sourceNote"></p></div>
       <div class="field" id="sensRow">
-        <label class="name" for="sens">Empfindlich</label>
+        <label class="name" for="sens">Empfindlichkeit</label>
         <div><input id="sens" type="range" min="0" max="1" step="0.01" aria-label="Empfindlichkeit des Mikrofons"><button id="tryMic" type="button">Testen</button><span id="heard" role="status"></span></div>
       </div>
       <div class="field" id="midiRow">
@@ -350,27 +385,29 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <div>
           <span id="offsetText"></span>
           <button id="calibrate" type="button"></button>
-          <button id="checkRound" type="button">Prüfen</button>
-          <button id="toBench" type="button">MIDI und Audio live vergleichen</button>
         </div>
       </div>
       <div class="field">
         <span></span>
-        <details id="manual">
-          <summary>Von Hand ändern</summary>
-          <p>So viele Millisekunden zieht das Programm von jedem Anschlag ab.</p>
-          <label>Versatz <input id="offset" type="number" step="1" min="-500" max="500"> ms</label>
-        </details>
+        <div class="extras">
+          <details class="extra" id="checks">
+            <summary>Kalibrierung prüfen</summary>
+            <p>Beides braucht das Mikrofon und den Klick aus dem Lautsprecher.</p>
+            <div><button id="checkRound" type="button">Prüfrunde</button><p>8 Takte spielen, danach siehst du, ob Programm und Aufnahme übereinstimmen.</p></div>
+            <div><button id="toBench" type="button">Live-Vergleich</button><p>Abweichung vom Klick bei jedem Schlag, laut MIDI und laut Aufnahme.</p></div>
+          </details>
+          <details class="extra">
+            <summary>Versatz von Hand ändern</summary>
+            <p>So viele Millisekunden zieht das Programm von jedem Anschlag ab.</p>
+            <label>Versatz <input id="offset" type="number" step="1" min="-500" max="500"> ms</label>
+          </details>
+        </div>
       </div>
     </div>
     <div class="panel">
       <h2>Klang</h2>
       <div class="field"><label class="name" for="volume">Klick</label><div><input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Lautstärke des Klicks"></div></div>
       <div class="field"><span class="name">Belohnung</span><div><label><input id="tones" type="checkbox"> Töne in der Punktejagd</label></div></div>
-    </div>
-    <div class="panel">
-      <h2>Wertung</h2>
-      <div class="field"><span class="name">Toleranz</span><div class="seg" id="tol" role="radiogroup" aria-label="Toleranz"></div></div>
     </div>
   </section>
 
@@ -419,7 +456,8 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <div><b id="hChange"></b><span id="hChangeLabel"></span></div>
         <div><b id="hCount"></b><span id="hDays"></span></div>
       </div>
-      <div class="panel">
+      <p id="historyFirst">Ab der zweiten Runde mit dieser Übung und diesem Tempo siehst du hier deinen Verlauf als Bild.</p>
+      <div class="panel" id="accPanel">
         <h2>Genauigkeit</h2>
         <canvas id="accChart" role="img" aria-label="Genauigkeit je Runde in Millisekunden"></canvas>
         <div class="legend">
@@ -429,7 +467,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
           <span>Typischer Abstand zum Klick in ms. Je tiefer, desto genauer.</span>
         </div>
       </div>
-      <div class="panel">
+      <div class="panel" id="placePanel">
         <h2>Lage und Streuung</h2>
         <canvas id="placeChart" role="img" aria-label="Lage zum Klick und Streuung je Runde in Millisekunden"></canvas>
         <div class="legend">
@@ -537,50 +575,57 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       </div>
     </div>
     <div class="result">
-      <div><b id="kAcc"></b><span>Genauigkeit, typischer Abstand zum Klick</span></div>
+      <div class="key">
+        <div><b id="kAcc"></b><span>Genauigkeit<i>, typischer Abstand</i></span></div>
+        <div><b id="kPlace"></b><span><i>mittlere </i>Lage<i> zum Klick</i></span></div>
+        <div><b id="kSd"></b><span>Streuung</span></div>
+      </div>
       <div class="game"><b id="kStars" role="img"></b><span id="kStarsLabel"></span></div>
       <div id="ladderTile"><b id="kTop"></b><span id="kTopLabel"></span></div>
       <div id="scoreTile"><b id="kScore"></b><span id="kScoreLabel"></span></div>
-      <div><b id="kRate"></b><span id="kRateLabel"></span></div>
-      <div><b id="kPlace"></b><span id="kPlaceLabel"></span></div>
+      <div class="game"><b id="kRate"></b><span id="kRateLabel"></span></div>
       <div id="driftTile"><b id="kDrift"></b><span id="kDriftLabel"></span></div>
       <div class="game"><b id="kBest"></b><span>beste Serie</span></div>
       <div class="actions">
         <button id="toSetup" type="button">Übung ändern</button>
         <button id="reviewHistory" type="button">Verlauf</button>
-        <button id="again" type="button">Nochmal</button>
-        <button id="nextTempo" class="primary" type="button"></button>
+        <div class="dock">
+          <button id="again" type="button">Nochmal</button>
+          <button id="nextTempo" class="primary" type="button"></button>
+        </div>
       </div>
     </div>
     <p class="startHint"></p>
-    <div class="lower">
-      <div class="panel">
-        <h2>Kennzahlen</h2>
-        <dl>
-          <div><dt>Mittlere Abweichung</dt><dd id="kMean"></dd></div>
-          <div><dt>Streuung</dt><dd id="kSd"></dd></div>
-          <div><dt>Gleichmäßig</dt><dd id="kEven"></dd></div>
-          <div><dt>Ausgelassen</dt><dd id="kMiss"></dd></div>
-          <div><dt>Zusätzlich</dt><dd id="kExtra"></dd></div>
-          <div id="wrongRow"><dt>Falsche Töne</dt><dd id="kWrong"></dd></div>
-        </dl>
-      </div>
-      <div class="panel">
-        <h2 id="profileTitle"></h2>
-        <canvas id="profile" role="img" aria-label="Mittlere Abweichung je Position"></canvas>
-        <div class="legend"><span>Balken: Mittelwert in ms. Strich: Streuung.</span></div>
-      </div>
-      <div class="panel" id="fingerPanel">
-        <h2>Profil pro Finger</h2>
-        <canvas id="fingers" role="img" aria-label="Mittlere Abweichung je Finger"></canvas>
-        <div class="legend"><span>1 Daumen bis 5 kleiner Finger, nach dem angezeigten Fingersatz. Falsche Töne sind nicht enthalten.</span></div>
-      </div>
-      <div class="panel wide" id="tempoPanel">
-        <h2>Trefferquote je Tempo</h2>
-        <div id="tempos"></div>
-        <div class="legend"><span>Der Strich markiert die 90 %, ab denen es schneller wird.</span></div>
-      </div>
+    <div class="panel" id="tempoPanel">
+      <h2>Trefferquote je Tempo</h2>
+      <div id="tempos"></div>
+      <div class="legend"><span>Der Strich markiert die 90 %, ab denen es schneller wird.</span></div>
     </div>
+    <details id="more">
+      <summary>Details</summary>
+      <div class="lower">
+        <div class="panel">
+          <h2>Kennzahlen</h2>
+          <dl>
+            <div class="training"><dt id="dRateLabel"></dt><dd id="dRate"></dd></div>
+            <div><dt>Gleichmäßig</dt><dd id="kEven"></dd></div>
+            <div><dt>Ausgelassen</dt><dd id="kMiss"></dd></div>
+            <div><dt>Zusätzlich</dt><dd id="kExtra"></dd></div>
+            <div id="wrongRow"><dt>Falsche Töne</dt><dd id="kWrong"></dd></div>
+          </dl>
+        </div>
+        <div class="panel">
+          <h2 id="profileTitle"></h2>
+          <canvas id="profile" role="img" aria-label="Mittlere Abweichung je Position"></canvas>
+          <div class="legend"><span>Balken: Mittelwert in ms. Strich: Streuung.</span></div>
+        </div>
+        <div class="panel" id="fingerPanel">
+          <h2>Profil pro Finger</h2>
+          <canvas id="fingers" role="img" aria-label="Mittlere Abweichung je Finger"></canvas>
+          <div class="legend"><span>1 Daumen bis 5 kleiner Finger, nach dem angezeigten Fingersatz. Falsche Töne sind nicht enthalten.</span></div>
+        </div>
+      </div>
+    </details>
   </section>
 </main>
 
@@ -609,10 +654,6 @@ const PLACE_WINDOW = 16, PLACE_ON = 10, PLACE_FAR = 30;
 function placeState(ms) {
   const r = Math.round(Math.abs(ms));
   return r <= PLACE_ON ? 'on' : r <= PLACE_FAR ? 'near' : 'far';
-}
-function placeName(ms) {
-  const state = placeState(ms);
-  return state === 'on' ? 'auf dem Klick' : `${state === 'far' ? 'deutlich' : 'etwas'} ${ms < 0 ? 'früh' : 'spät'}`;
 }
 
 // Rückmeldung beim Spielen: wo liegst du, und was hilft?
@@ -864,13 +905,12 @@ function foldKey(midi, near, { lo, hi }) {
   return m < lo ? m + 12 : m > hi ? m - 12 : m;
 }
 
-// Liefert, was gespielt wird, und wie lange.
-function describeTask({ n, bpm, bars, ladder, inc, click }) {
-  const what = `${UNITS.find(u => u.n === n).name}, ${ladder ? 'ab ' : ''}${bpm} BPM`;
+// Was in der Runde passiert, als Zeile über der Vorschau
+function describeTask({ bpm, bars, ladder, inc, click, sub }) {
   const s = bars * BEATS * 60 / bpm;
-  const long = ladder ? `+${inc} je geschaffter Stufe, bis Stopp` : !bars ? 'bis Stopp'
+  const long = ladder ? `ab ${bpm} BPM, +${inc} je geschaffter Stufe` : !bars ? 'endlos, bis Stopp'
     : `${bars} Takte, ` + (s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`);
-  return [what, [clickName(click), long].filter(Boolean).join(' · ')];
+  return `${long} · ${clickName(click) || 'Klick auf jedem Schlag'}${sub ? ', mit Unterteilung' : ''}`;
 }
 
 const factorFor = streak => streak >= 32 ? 4 : streak >= 16 ? 3 : streak >= 8 ? 2 : 1;
@@ -1287,7 +1327,7 @@ const HISTORY_KEY = 'taktgenau-verlauf';
 let rounds = [];
 try { rounds = mergeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'), []); } catch {}
 const saveHistory = () => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rounds)); return true; } catch { return false; } };
-const say = text => { $('message').textContent = $('prefsMessage').textContent = text; };
+const say = text => { $('message').textContent = $('prefsMessage').textContent = text; if (text) $('message').scrollIntoView({ block: 'nearest' }); };
 
 // near: wohin das Mikrofon beim Kalibrieren gehört
 const SOURCES = {
@@ -1549,9 +1589,15 @@ function renderHistory() {
   const list = historyList(), now = median(list.slice(-5).map(e => e.acc)), first = list.length >= 10 ? median(list.slice(0, 5).map(e => e.acc)) : null;
   setKpi('hAcc', Math.round(now), 'ms');
   $('hAccLabel').textContent = list.length > 1 ? `Genauigkeit, letzte ${Math.min(5, list.length)} Runden` : 'Genauigkeit';
-  const change = first === null ? 0 : Math.round(first) - Math.round(now);
-  if (first === null) setKpi('hChange', '–'); else setKpi('hChange', Math.abs(change), 'ms');
-  $('hChangeLabel').textContent = first === null ? 'Veränderung, ab 10 Runden' : change > 0 ? 'genauer als in den ersten 5 Runden' : change < 0 ? 'ungenauer als in den ersten 5 Runden' : 'Veränderung seit den ersten 5 Runden';
+  if (first === null) {
+    const missing = 10 - list.length;
+    setKpi('hChange', `noch ${missing}`, missing === 1 ? 'Runde' : 'Runden');
+    $('hChangeLabel').textContent = 'bis zum Vergleich mit dem Anfang';
+  } else {
+    const change = Math.round(first) - Math.round(now);
+    setKpi('hChange', Math.abs(change), 'ms');
+    $('hChangeLabel').textContent = change ? `${change > 0 ? 'genauer' : 'ungenauer'} als in den ersten 5 Runden` : 'Veränderung seit den ersten 5 Runden';
+  }
   const days = new Set(list.map(e => dayOf(e.t))).size;
   setKpi('hCount', list.length, list.length === 1 ? 'Runde' : 'Runden');
   $('hDays').textContent = `an ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
@@ -1567,9 +1613,12 @@ const dayOf = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', mon
 
 // Beide Bilder teilen sich die Einteilung: eine Spalte je Runde, ein Strich je neuem Tag.
 function drawHistory() {
-  const list = historyList(), left = 48;
+  const list = historyList(), left = 48, single = list.length < 2; // ein einzelner Punkt ist noch kein Verlauf
+  $('historyFirst').hidden = !single;
+  $('accPanel').hidden = $('placePanel').hidden = single;
+  if (single) return;
   const columns = (g, w, h) => {
-    const step = Math.min(44, (w - left - 8) / list.length), X = i => left + 8 + (i + 0.5) * step;
+    const step = (w - left - 8) / list.length, X = i => left + 8 + (i + 0.5) * step;
     let label = -Infinity;
     g.textAlign = 'left';
     list.forEach((e, i) => {
@@ -1592,10 +1641,8 @@ function drawHistory() {
     g.textAlign = 'right';
     for (let v = 0, st = niceStep(max); v <= max; v += st) { line(g, left, Y(v), w, Y(v), v ? colors.line : colors.line2); g.fillStyle = colors.ink2; g.fillText(v, left - 8, Y(v)); }
     const { X, r } = columns(g, w, h);
-    if (list.length > 1) {
-      g.beginPath(); list.forEach((e, i) => g.lineTo(X(i), Y(median(list.slice(Math.max(0, i - 4), i + 1).map(x => x.acc)))));
-      g.strokeStyle = colors.ink; g.lineWidth = 2; g.stroke();
-    }
+    g.beginPath(); list.forEach((e, i) => g.lineTo(X(i), Y(median(list.slice(Math.max(0, i - 4), i + 1).map(x => x.acc)))));
+    g.strokeStyle = colors.ink; g.lineWidth = 2; g.stroke();
     list.forEach((e, i) => dot(g, e, X(i), Y(e.acc), r));
   }
   const { g, w, h } = prep($('placeChart')), y = yAxis(g, w, left, 10, h - 22, Math.max(20, ...list.map(e => Math.abs(e.mean) + e.sd)) * 1.1), { X, r } = columns(g, w, h);
@@ -1923,7 +1970,7 @@ function showCheck(r, rows, delays) {
   }[r.verdict];
   $('checkTitle').textContent = title;
   $('checkText').textContent = text;
-  const actions = [['Nochmal prüfen', checkRound], ['Zurück zu den Einstellungen', () => goHome('')]];
+  const actions = [['Nochmal prüfen', checkRound], ['Zurück zu Gerät und Klang', () => goHome('')]];
   if (r.verdict === 'off') actions.unshift([`Versatz auf ${r.offsetMs} ms setzen`, () => { setOffset(r.offsetMs); goHome(`Versatz auf ${r.offsetMs} ms gesetzt.`); }]);
   setButtons('checkActions', actions);
   fillList('checkList', [
@@ -2148,11 +2195,11 @@ function showDevice(text = midiText) {
   $('connect').hidden = $('connect2').hidden = !!midi || !usesMidi;
   $('midiRow').hidden = !usesMidi;
   $('sensRow').hidden = settings.source !== 'sound';
-  $('checkRound').hidden = $('toBench').hidden = settings.source === 'sound'; // Mikrofon gegen Mikrofon sagt nichts aus
+  $('checks').hidden = settings.source === 'sound'; // Mikrofon gegen Mikrofon sagt nichts aus
   $('sourceNote').textContent = source().note;
   const pad = usesMidi && !text, keys = matchMedia('(hover: hover)').matches;
   const how = pad ? `${keys ? 'Leertaste oder vier' : 'Vier'} gleichmäßige Schläge auf demselben Pad starten die Runde.` : keys ? 'Leertaste startet die Runde.' : '';
-  document.querySelectorAll('.startHint').forEach(el => { el.textContent = how; });
+  document.querySelectorAll('.startHint').forEach(el => { el.textContent = how && 'Tipp: ' + how; });
   $('stop').title = settings.source === 'keys' ? 'Esc' : 'Leertaste oder Esc';
 }
 
@@ -2375,7 +2422,7 @@ function strayHits(from, to) {
 }
 
 // Ziele fahren von rechts auf die Jetzt-Linie zu, Anschläge wandern im selben Zeitmaßstab weiter.
-// Nur Rhythmus: laufende Noten auf einer Linie. Dahinter liegt blass die Toleranz um den Klick.
+// Rhythmus ohne Tonhöhen: laufende Noten auf einer Linie. Dahinter liegt blass die Toleranz um den Klick.
 function drawRhythmLane(g, w, top, laneH, now, seconds) {
   const s = run.session, n = s.n, tol = run.progress.tol, t = performance.now();
   const speed = w / seconds, nowX = w / 3, X = time => nowX + (time - now) * speed;
@@ -2689,7 +2736,7 @@ function staffSvg(exercise, n, bars) {
 
 function renderTask() {
   const exercise = currentExercise();
-  [$('taskText').textContent, $('taskLength').textContent] = describeTask({ ...settings, bars: roundBars(), click: clickKind() });
+  $('taskText').textContent = describeTask({ ...settings, bars: roundBars(), click: clickKind(), sub: settings.sub && canSub() });
   $('staff').innerHTML = staffSvg(exercise, settings.n, exercise?.type === 'hanon' ? 2 : 1);
   $('taskKeys').hidden = !exercise;
   $('sub').disabled = !canSub();
@@ -2816,11 +2863,10 @@ function renderReview() {
   const st = shown.stats(settings.tol), m = Math.round(Math.abs(st.mean));
   $('reviewTitle').textContent = shown.title;
   $('verdict').textContent = summarize(st);
-  $('kRate').textContent = Math.round(st.rate * 100) + ' %';
+  $('kRate').textContent = $('dRate').textContent = Math.round(st.rate * 100) + ' %';
   // Bei schnellen Noten wird die Toleranz auf ein Viertel des Rasterschritts begrenzt.
-  $('kPlace').textContent = m + ' ms';
-  $('kPlaceLabel').textContent = placeName(st.mean);
-  $('kRateLabel').textContent = `Treffer${shown.pattern ? ' mit richtigem Ton' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
+  setKpi('kPlace', m, m === 0 ? 'ms' : `ms zu ${st.mean < 0 ? 'früh' : 'spät'}`);
+  $('kRateLabel').textContent = $('dRateLabel').textContent = `Treffer${shown.pattern ? ' mit richtigem Ton' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
   $('kBest').textContent = bestShown;
   $('review').classList.toggle('gaming', shownGame);
   setKpi('kAcc', Math.round(st.acc), 'ms');
@@ -2836,7 +2882,6 @@ function renderReview() {
     $('kScore').textContent = fmtNum(score);
     $('kScoreLabel').textContent = isNew ? 'Punkte, neuer Rekord' : previous ? `Punkte, Rekord ${fmtNum(previous)}` : 'Punkte';
   }
-  setKpi('kMean', m, m === 0 ? 'ms' : `ms zu ${st.mean < 0 ? 'früh' : 'spät'}`);
   setKpi('kSd', '± ' + Math.round(st.sd), 'ms');
   setKpi('kEven', Math.round(st.even * 100), '%');
   setKpi('kMiss', st.missed, `von ${st.expected}`);
@@ -2859,6 +2904,7 @@ function renderReview() {
 }
 function drawReview(st) {
   drawTimeline();
+  if (!$('more').open) return; // zugeklappt haben die Bilder keine Größe
   drawProfile('profile', st.profile, st.tol);
   if (shown.pattern) drawProfile('fingers', st.fingers, st.tol);
 }
@@ -2954,11 +3000,10 @@ for (const u of UNITS) {
 }
 function setBpm(v) {
   settings.bpm = Math.max(30, Math.min(240, Math.round(v) || settings.bpm));
-  $('bpm').value = $('bpmRange').value = settings.bpm;
+  $('bpm').value = settings.bpm;
   save(); renderTask();
 }
 $('bpm').onchange = e => setBpm(+e.target.value);
-$('bpmRange').oninput = e => setBpm(+e.target.value);
 $('slower').onclick = () => setBpm(settings.bpm - 5);
 $('faster').onclick = () => setBpm(settings.bpm + 5);
 
@@ -2989,12 +3034,17 @@ function choose(id, options, value, pick) {
 $('volume').value = settings.volume;
 $('volume').oninput = e => { settings.volume = +e.target.value; save(); };
 $('sub').checked = settings.sub;
-$('sub').onchange = e => { settings.sub = e.target.checked; save(); };
+$('sub').onchange = e => { settings.sub = e.target.checked; save(); renderTask(); };
 $('offset').onchange = e => setOffset(Math.max(-500, Math.min(500, Math.round(+e.target.value) || 0)));
 $('input').onchange = e => { settings.input = e.target.value; save(); showDevice(''); showOffset(); };
 $('connect').onclick = $('connect2').onclick = connectMidi;
 $('toPrefs').onclick = () => { say(''); show('prefs'); $('prefsTitle').focus(); };
 $('toHistory').onclick = () => { say(''); openHistory('setup'); };
+$('more').open = !!settings.details;
+$('more').ontoggle = () => {
+  settings.details = $('more').open; save();
+  if (shown && !$('review').hidden) drawReview(shown.stats(settings.tol));
+};
 $('reviewHistory').onclick = () => openHistory('review');
 $('historyDone').onclick = () => { show(historyBack); redraw(); $(historyBack === 'review' ? 'verdict' : 'start').focus(); };
 $('historyWhat').onchange = e => { historyPick.group = e.target.value; renderHistory(); };
@@ -3020,7 +3070,7 @@ else if (settings.mode !== 'training') settings.mode = 'punkte'; // auch für da
 settings.hasTraining = true;
 delete settings.view;
 if (!EXERCISES[settings.exercise]) settings.exercise = Object.keys(EXERCISES)[0];
-segment('instrument', [['rhythmus', 'Nur Rhythmus'], ['klavier', 'Klavier']], settings.instrument, v => { settings.instrument = v; });
+segment('instrument', [['rhythmus', 'Rhythmus'], ['klavier', 'Klavier']], settings.instrument, v => { settings.instrument = v; });
 choose('mode', [['training', 'Training'], ['punkte', 'Spiel: Punktejagd']], settings.mode, v => { settings.mode = v; });
 choose('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bars, v => { settings.bars = v; });
 choose('click', [['all', 'jeder Schlag'], ['backbeat', '2 und 4'], ...Object.entries(GAPS)], clickKind(), v => {
@@ -3040,9 +3090,9 @@ segment('source', Object.entries(SOURCES).map(([id, s]) => [id, s.name]), settin
 $('sens').value = settings.sens;
 $('sens').oninput = e => { settings.sens = +e.target.value; save(); };
 $('tryMic').onclick = tryMic;
-segment('tol', [10, 15, 20, 30, 50].map(v => [v, `± ${v} ms`]), settings.tol, v => { settings.tol = v; });
+choose('tol', [10, 15, 20, 30, 50].map(v => [v, `± ${v} ms`]), settings.tol, v => { settings.tol = v; });
 function showSetup() {
-  $('bpmLabel').textContent = settings.ladder ? 'Tempo zu Beginn in BPM' : 'Tempo in BPM';
+  $('bpmLabel').textContent = settings.ladder ? 'BPM zu Beginn' : 'BPM';
   for (const id of ['exercise', 'key', 'hand']) $(id).value = settings[id];
   $('lengthRow').hidden = settings.ladder;
   $('pianoRow').hidden = settings.instrument !== 'klavier';
@@ -3071,7 +3121,7 @@ addEventListener('keydown', e => {
     if (!e.repeat) strike(e.timeStamp);
     return;
   }
-  if (e.code !== 'Space' || e.repeat || e.target.closest?.('input, select, button')) return;
+  if (e.code !== 'Space' || e.repeat || e.target.closest?.('input, select, button, summary')) return;
   e.preventDefault();
   if (['prefs', 'cal', 'check', 'bench', 'history'].includes(document.body.dataset.view)) return;
   // Wer kurz nach dem automatischen Rundenende stoppen will, soll keine neue Runde auslösen.
@@ -3108,7 +3158,7 @@ function redraw() {
 }
 readColors();
 renderTask();
-$('bpm').value = $('bpmRange').value = settings.bpm;
+$('bpm').value = settings.bpm;
 showDevice();
 showOffset();
 navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMidi(); }).catch(() => {});

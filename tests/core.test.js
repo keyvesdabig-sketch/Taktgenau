@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -345,12 +345,11 @@ test('Klaviatur zeigt alle Töne und holt andere Oktaven herein', () => {
 });
 
 test('Zusammenfassung der Aufgabe', () => {
-  const base = { n: 4, bpm: 80, bars: 8, ladder: false, inc: 5 };
-  assert.deepEqual(describeTask(base),
-    ['Sechzehntel, 80 BPM', '8 Takte, rund 24 Sekunden']);
-  assert.deepEqual(describeTask({ ...base, bars: 0, ladder: true }), ['Sechzehntel, ab 80 BPM', '+5 je geschaffter Stufe, bis Stopp']);
-  assert.deepEqual(describeTask({ ...base, bars: 0 }), ['Sechzehntel, 80 BPM', 'bis Stopp']);
-  assert.match(describeTask({ ...base, bars: 16, bpm: 40 })[1], /rund 1,5 Minuten$/);
+  const base = { bpm: 80, bars: 8, ladder: false, inc: 5 };
+  assert.equal(describeTask(base), '8 Takte, rund 24 Sekunden · Klick auf jedem Schlag');
+  assert.equal(describeTask({ ...base, bars: 32 }), '32 Takte, rund 1,5 Minuten · Klick auf jedem Schlag');
+  assert.equal(describeTask({ ...base, bars: 0, ladder: true, sub: true }), 'ab 80 BPM, +5 je geschaffter Stufe · Klick auf jedem Schlag, mit Unterteilung');
+  assert.equal(describeTask({ ...base, bars: 0 }), 'endlos, bis Stopp · Klick auf jedem Schlag');
 });
 
 test('Gespielte Töne in der Tonart schreiben', () => {
@@ -469,7 +468,6 @@ test('Wertung nach Klick: gleichmäßiges Spiel daneben bringt nur den Bonus', (
   const steady = live(make(), 16, () => -35).p;
   assert.equal(steady.best, 0); assert.equal(steady.score, 16 * 25);
   assert.equal(suggestTempo(st, 60).bpm, 60); assert.match(suggestTempo(st, 60).text, /etwas später/);
-  assert.deepEqual([4, -10, 11, -30, 31].map(placeName), ['auf dem Klick', 'auf dem Klick', 'etwas spät', 'etwas früh', 'deutlich spät']);
 });
 
 test('Wertung nach Klick: im Mittel auf dem Klick reicht nicht', () => {
@@ -537,7 +535,7 @@ test('Tempo in den Pausen: Streuung und wenige Anschläge', () => {
 test('Rekorde und Zusammenfassung je Klickart', () => {
   assert.equal(recordKey(4, 80, 20, 8, undefined, 'all'), recordKey(4, 80, 20, 8));
   assert.equal(new Set(['all', 'backbeat', '3+1', '2+2'].map(c => recordKey(4, 80, 20, 8, 'scale-C', c))).size, 4);
-  assert.equal(describeTask({ n: 4, bpm: 80, bars: 8, click: 'backbeat' })[1], 'Klick auf 2 und 4 · 8 Takte, rund 24 Sekunden');
+  assert.equal(describeTask({ bpm: 80, bars: 8, click: 'backbeat' }), '8 Takte, rund 24 Sekunden · Klick auf 2 und 4');
 });
 
 test('Lage zum Klick beim Spielen: Zustand und Rat', () => {
