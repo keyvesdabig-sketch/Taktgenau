@@ -107,7 +107,7 @@ canvas { display: block; width: 100%; }
 .check input { width: 20px; height: 20px; }
 .check:has(input:disabled) { opacity: .5; }
 .startHint { color: var(--ink2); font-size: 14px; margin: 0; }
-.result + .startHint { text-align: right; }
+#reviewActions + .startHint { text-align: right; margin-top: 8px; }
 .startHint:empty, #message:empty, #prefsMessage:empty { display: none; }
 
 /* Gerät und Klang */
@@ -209,26 +209,28 @@ canvas { display: block; width: 100%; }
 #calDetails p { color: var(--ink2); font-size: 14px; margin-top: 10px; }
 
 /* Auswertung */
-#reviewTitle { color: var(--ink2); }
-#verdict { font-size: 28px; line-height: 1.25; max-width: 34em; margin: 4px 0; text-wrap: balance; }
-#suggestion { font-size: 18px; }
+#reviewTitle { flex: 1; min-width: 0; font-size: 18px; color: var(--ink2); }
+#verdict { font-size: 40px; font-weight: 400; line-height: 1.15; max-width: 28em; margin: 22px 0 8px; text-wrap: balance; }
+#suggestion, #trend { font: italic 400 21px/1.35 var(--serif); }
 #trend { color: var(--ink2); }
 #review:not(.gaming) .game, #review.gaming .training { display: none; }
 #tempoPanel, #more { margin-top: 14px; }
-#more summary { cursor: pointer; padding: 10px 0; font-size: 17px; font-weight: 600; }
+#more summary { cursor: pointer; padding: 10px 0; font: 400 24px/1.2 var(--serif); }
 #more .lower { margin-top: 4px; }
 .dock { display: flex; gap: 10px; }
-.result { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; margin: 14px 0; }
-.result b { display: block; font-size: 38px; line-height: 1.1; font-weight: 600; }
-.result b small { font-size: 19px; font-weight: 400; color: var(--ink2); }
-.result div > span { color: var(--ink2); font-size: 15px; }
-.result .actions { margin: 0 0 0 auto; }
-.result .actions button { min-height: 52px; font-size: 18px; }
-.result .actions .primary { min-width: 170px; }
+/* Werte in einer Reihe, getrennt durch senkrechte Linien. Der linke Rand einer neuen Reihe liegt außerhalb und wird abgeschnitten. */
+.result { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 0; overflow: hidden; margin: 18px 0; padding: 14px 0; border: solid var(--ink); border-width: 1px 0; }
+.result > div:not(.key), .key > div { margin-left: -1px; padding: 0 18px; border-left: 1px solid var(--line); }
+.result b { display: block; font: 700 40px/1.1 var(--serif); white-space: nowrap; }
+.result b small { font: 400 15px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink2); }
+.result span { color: var(--ink2); font-size: 15px; }
+#reviewActions { justify-content: space-between; align-items: center; }
+#reviewActions button { min-height: 60px; padding: 4px 28px; font-size: 19px; }
+#reviewActions .primary { min-width: 220px; }
 /* auf dem Rechner eine Reihe mit den übrigen Werten, auf dem Handy eine eigene Zeile */
 .key { display: contents; }
 .key i { font-style: normal; }
-#kStars { letter-spacing: 3px; }
+#kStars { letter-spacing: 3px; color: var(--go); font-family: inherit; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
 .actions button { min-height: 48px; padding: 4px 20px; }
 .panelHead { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; min-height: 30px; }
@@ -237,19 +239,19 @@ canvas { display: block; width: 100%; }
 #profile, #fingers { height: 230px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--ink2); font-size: 14px; margin-top: 8px; }
 .legend svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; overflow: visible; }
-.lower { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.lower { display: flex; flex-wrap: wrap; gap: 14px 40px; margin-top: 14px; }
 .lower > .panel { flex: 1 1 320px; }
 #tempos { display: grid; gap: 8px; margin-top: 12px; }
 #tempos div { display: grid; grid-template-columns: 5em 1fr 10em; gap: 12px; align-items: center; }
 #tempos .bar { height: 16px; background: linear-gradient(90deg, transparent 90%, var(--line2) 90%, var(--line2) calc(90% + 2px), transparent 0) var(--chip); }
-#tempos .bar i { display: block; height: 10px; position: relative; top: 3px; background: var(--in); border-radius: 0 4px 4px 0; }
+#tempos .bar i { display: block; height: 10px; position: relative; top: 3px; background: var(--in); }
 #tempos .bar.low i { background: var(--out); }
 dl { margin: 0; }
 dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 dl div:last-child { border: 0; }
 dt { color: var(--ink2); }
-dd { margin: 0; font-size: 21px; font-weight: 600; text-align: right; }
-dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
+dd { margin: 0; font: 700 23px/1.2 var(--serif); text-align: right; }
+dd small { font: 400 16px Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif; color: var(--ink2); }
 
 @media (max-width: 760px) {
   main { padding: 12px; }
@@ -303,15 +305,17 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   #historyTable, #historyTable th { font-size: 13px; }
   #historyTable :is(th, td):nth-child(2) { padding-left: 6px; }
   #historyTable :is(th, td):nth-child(6) { display: none; } /* Streuung steht im Bild darüber */
-  #verdict { font-size: 22px; }
-  .result { gap: 12px 24px; }
-  .result b { font-size: 30px; }
-  .key { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px; width: 100%; }
-  .key b small { font-size: 15px; }
-  .key b { white-space: nowrap; }
+  #verdict { font-size: 29px; margin-top: 14px; }
+  #suggestion, #trend { font-size: 18px; }
+  .result { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .result b { font-size: 31px; }
+  .result > div:not(.key), .key > div { padding: 0 10px; }
+  .key { display: grid; grid-template-columns: 1fr 1.45fr 1fr; grid-column: 1 / -1; }
+  .key b { font-size: 27px; }
+  .key b small { font-size: 14px; }
   .key i { display: none; }
-  .result .actions { margin-left: 0; width: 100%; }
-  .result .actions button { flex: 1 1 auto; }
+  #reviewActions .primary { min-width: 0; }
+  .dock button { flex: 1 1 auto; }
   #ladderBox { flex-wrap: wrap; gap: 6px 10px; font-size: 15px; }
   #ladderBox b { font-size: 36px; }
   #ladderText { min-width: 0; width: 100%; text-align: left; }
@@ -523,8 +527,8 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <div><b id="benchMidi">–</b><span>laut MIDI</span></div>
         <div><b id="benchAudio">–</b><span>laut Audio</span></div>
         <div><b id="benchDiff">–</b><span id="benchWhich"></span></div>
-        <div class="actions" id="benchActions"></div>
       </div>
+      <div class="actions" id="benchActions"></div>
       <canvas id="benchPlot" role="img" aria-label="Abweichung vom Klick je Anschlag, laut MIDI und laut Audio"></canvas>
       <div class="legend">
         <span><svg><circle cx="6" cy="6" r="5" fill="var(--in)"/></svg>laut MIDI</span>
@@ -572,8 +576,11 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   </section>
 
   <section id="review" hidden>
-    <div class="sheet">
+    <div class="top">
       <span id="reviewTitle"></span>
+      <button id="reviewHistory" type="button">Verlauf</button>
+    </div>
+    <div class="sheet">
       <h1 id="verdict" tabindex="-1"></h1>
       <p id="suggestion"></p>
       <p id="trend"></p>
@@ -601,13 +608,12 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <div class="game"><b id="kRate"></b><span id="kRateLabel"></span></div>
       <div id="driftTile"><b id="kDrift"></b><span id="kDriftLabel"></span></div>
       <div class="game"><b id="kBest"></b><span>beste Serie</span></div>
-      <div class="actions">
-        <button id="toSetup" type="button">Übung ändern</button>
-        <button id="reviewHistory" type="button">Verlauf</button>
-        <div class="dock">
-          <button id="again" type="button">Nochmal</button>
-          <button id="nextTempo" class="primary" type="button"></button>
-        </div>
+    </div>
+    <div class="actions" id="reviewActions">
+      <button id="toSetup" type="button">Übung ändern</button>
+      <div class="dock">
+        <button id="again" type="button">Nochmal</button>
+        <button id="nextTempo" class="primary" type="button"></button>
       </div>
     </div>
     <p class="startHint"></p>
@@ -2916,7 +2922,7 @@ function drawGrid({ g, s, h, top, bottom, X, px, k0, k1 }) {
   for (let k = k0; k <= k1; k++) {
     const isBar = k % barSteps === 0, isBeat = k % s.n === 0, x = X(s.time(k));
     if (!(isBar && px * barSteps > 5) && !(isBeat && px * s.n > 9) && px <= 7) continue;
-    line(g, x, top, x, bottom, isBeat ? colors.line2 : colors.line, isBar ? 2 : 1);
+    line(g, x, top, x, bottom, isBar ? colors.line2 : colors.line, isBar ? 1.5 : isBeat ? 1 : 0.5);
     g.fillStyle = colors.ink2;
     if (px * s.n > 26) { if (isBeat) g.fillText((k / s.n) % BEATS + 1, x, h - 10); }
     else if (isBar && (k / barSteps) % labelEvery === 0) g.fillText('T' + (k / barSteps + 1), x, h - 10);
@@ -2960,12 +2966,9 @@ function drawProfile(id, prof, tol) {
     const cx = AXIS + col * (i + 0.5);
     g.fillStyle = colors.ink2; g.fillText(i + 1, cx, h - 10);
     if (!p) return;
-    const yy = y(p.mean), up = p.mean < 0, hh = Math.abs(yy - zero);
-    const rad = Math.min(4, hh);
+    const yy = y(p.mean), hh = Math.abs(yy - zero);
     g.fillStyle = Math.abs(p.mean) <= tol ? colors.in : colors.out;
-    g.beginPath();
-    g.roundRect(cx - bw / 2, Math.min(yy, zero), bw, hh, up ? [rad, rad, 0, 0] : [0, 0, rad, rad]);
-    g.fill();
+    g.fillRect(cx - bw / 2, Math.min(yy, zero), bw, hh);
     if (p.count > 1) line(g, cx + bw / 2 + 5, y(p.mean - p.sd), cx + bw / 2 + 5, y(p.mean + p.sd), colors.ink2, 2);
     g.fillStyle = colors.ink;
     g.fillText(Math.round(Math.abs(p.mean)), cx, 12);
