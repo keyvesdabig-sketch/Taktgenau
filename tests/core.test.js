@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -666,4 +666,19 @@ test('Start per Pad: vier gleichmäßige Schläge nach einer Pause', () => {
   assert.equal(run([2000, 2500, 3000, 3500], [38, 38, 40, 38]), -1); // verschiedene Pads
   assert.equal(run([2000, 2010, 2500, 3000, 3500]), 4);      // Prellen
   assert.equal(run([2000, 2100, 2200, 2300]), -1);           // Wirbel
+});
+
+test('Begrenzen und Pausenlängen', () => {
+  assert.deepEqual([-7, 3, 12].map(v => clamp(v, -5, 5)), [-5, 3, 5]);
+  assert.deepEqual(['3+1', '2+2', '1+1'].map(gapBars), [[3, 1], [2, 2], [1, 1]]);
+});
+
+test('Anschlagsuche rund um die erwartete Zeit', () => {
+  const rate = 48000, data = new Float32Array(rate * 2), noise = i => { const x = Math.sin(i * 12.9898) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+  for (let i = 0; i < data.length; i++) data[i] = noise(i) * 1e-4;
+  for (let i = 0; i < 3000; i++) data[rate + i] += noise(i) * 0.4 * Math.exp(-i / 400); // Anschlag bei 1 s
+  const read = (from, to) => data.slice(Math.round(from * rate), Math.round(to * rate));
+  for (const off of [-0.05, 0, 0.1]) near(onsetNear(read, 1 + off, rate), 1, 0.002);
+  assert.equal(onsetNear(read, 0.7, rate), null); // nur Grundrauschen
+  assert.equal(onsetNear(read, 1.3, rate), null); // Anschlag liegt vor dem Fenster
 });

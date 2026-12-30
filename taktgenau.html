@@ -648,6 +648,7 @@ const median = a => {
   const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
 };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // Gewertet wird der Abstand zum Klick. Die eigene Lage, der Median der letzten Anschläge, bringt nur Bonuspunkte.
 const PLACE_WINDOW = 16, PLACE_ON = 10, PLACE_FAR = 30;
@@ -664,15 +665,16 @@ function placeCue(ms) {
 }
 // Lage der letzten 5 bis 8 Anschläge, null bei weniger als 4. Kürzer als die Lage der Wertung, damit man sich beim Spielen daran ausrichten kann.
 function cuePlace(recent, n) {
-  const devs = recent.filter(p => !p.extra).slice(-Math.max(5, Math.min(8, 2 * n))).map(p => p.dev);
+  const devs = recent.filter(p => !p.extra).slice(-clamp(2 * n, 5, 8)).map(p => p.dev);
   return devs.length < 4 ? null : median(devs);
 }
 
 // Klickarten: 'all', 'backbeat' (2 und 4) oder Pausen als 'Takte mit Klick+Takte Stille'.
 const GAPS = { '3+1': '3 Takte Klick, 1 Takt Pause', '2+2': '2 Takte Klick, 2 Takte Pause', '1+1': '1 Takt Klick, 1 Takt Pause' };
+const gapBars = click => click.split('+').map(Number); // [Takte mit Klick, Takte Stille]
 function silentBar(click, bar) {
   if (!GAPS[click] || bar < 0) return false;
-  const [on, off] = click.split('+').map(Number);
+  const [on, off] = gapBars(click);
   return bar % (on + off) >= on;
 }
 // Der Einzähler (beat < 0) ist immer ganz zu hören.
@@ -712,7 +714,7 @@ class Session {
     const last = this.order.slice(-PLACE_WINDOW).filter(i => i !== k).map(i => this.hits.get(i));
     return last.length ? this.clampPlace(median(last)) : 0;
   }
-  clampPlace(ms) { const max = this.segs.at(-1).step * 350; return Math.max(-max, Math.min(max, ms)); }
+  clampPlace(ms) { const max = this.segs.at(-1).step * 350; return clamp(ms, -max, max); }
   // Die ersten Anschläge werden an ihrem gemeinsamen Median gemessen.
   center(k) { return this.centers.get(k) ?? this.clampPlace(median(this.order.slice(0, this.warm).map(i => this.hits.get(i)))); }
   even(k, tolMs) { return Math.abs(this.hits.get(k) - this.center(k)) <= this.tolerance(tolMs, k); }
@@ -755,7 +757,7 @@ class Session {
   // Wer weit abdriftet, landet beim Nachbarn im Raster. Darum zählt, was zu den letzten drei Anschlägen passt.
   drift() {
     if (!GAPS[this.click]) return null;
-    const [on, off] = this.click.split('+').map(Number), gaps = new Map();
+    const [on, off] = gapBars(this.click), gaps = new Map();
     const strokes = [...this.hits].map(([k, dev]) => ({ k, dev })).concat(this.extras)
       .filter(q => this.silent(q.k)).map(q => ({ ...q, t: this.time(q.k) + q.dev / 1000 })).sort((a, b) => a.t - b.t);
     for (const { k, dev, t } of strokes) {
@@ -1211,6 +1213,12 @@ function findOnset(x, rate) {
   for (let i = at, quiet = 0; i >= 0 && quiet < 4; i--) if (env[i] > limit) { at = i; quiet = 0; } else quiet++;
   return at * size;
 }
+// Beginn des Anschlags, der um die Zeit t in der Aufnahme erwartet wird, als Zeit in Sekunden oder null.
+// Gesucht wird von 200 ms vor bis 80 ms nach t. read(from, to) liefert die Aufnahme.
+function onsetNear(read, t, rate) {
+  const from = t - 0.2, onset = findOnset(read(from, from + 0.28), rate);
+  return onset === null ? null : from + onset / rate;
+}
 
 // before, after: Klickverzögerung am Anfang und Ende. strikes: MIDI-Zeit minus Aufnahmezeit je Anschlag, alles in ms.
 function micResult(before, after, strikes) {
@@ -1298,13 +1306,13 @@ class LiveCompare {
     const lag = this.click.mean / 1000, since = (((t - this.start) % (2 * LIVE_BEAT)) + 2 * LIVE_BEAT) % (2 * LIVE_BEAT), gap = (t - this.last) * 1000;
     const row = { beat, prog: (t - at) * 1000 - this.offsetMs, heard: null, why: '' };
     this.last = t;
-    // Das Suchfenster reicht von 200 ms vor bis 80 ms nach dem Anschlag und darf keinen Klick enthalten.
+    // Im Suchfenster um den Anschlag darf kein Klick liegen.
     if (since < 0.35 || since > 2 * LIVE_BEAT - 0.1) row.why = 'click';
     else if (gap < MIC_GAP) row.why = 'fast';
     else {
-      const from = t + lag - 0.2, onset = findOnset(this.read(from, from + 0.28), this.rate);
+      const onset = onsetNear(this.read, t + lag, this.rate);
       if (onset === null) row.why = 'quiet';
-      else row.heard = (from + onset / this.rate - lag - at) * 1000;
+      else row.heard = (onset - lag - at) * 1000;
     }
     this.rows.push(row);
     return row;
@@ -1866,10 +1874,10 @@ async function micCalibrate() {
         const at = m.presses.shift(), close = at - last < MIC_GAP;
         last = at;
         if (close) { setText('calText', 'Etwas langsamer, damit sich die Geräusche nicht überlagern.'); continue; }
-        const from = toAudio(at) + before.mean / 1000 - 0.2, onset = findOnset(rec.read(from, from + 0.28), rate);
+        const onset = onsetNear(rec.read, toAudio(at) + before.mean / 1000, rate);
         tried++;
         if (onset === null) { setText('calText', 'Zu leise. Schlag kräftiger an oder stell das Mikrofon näher heran.'); continue; }
-        strikes.push((toAudio(at) - from) * 1000 - onset / rate * 1000);
+        strikes.push((toAudio(at) - onset) * 1000);
         setText('calText', howTo);
       }
       setText('calBig', `${strikes.length} / ${MIC_KEYS}`);
@@ -1950,8 +1958,8 @@ async function finishCheck(session, completed) {
   if (!click) return checkFailed('Der Klick war im Mikrofon nicht zu hören. Stell ihn lauter oder lege den Kopfhörer ans Mikrofon.');
   const lag = click.mean / 1000, beats = [...s.hits].sort((a, b) => a[0] - b[0]).map(([k, prog]) => {
     if (!silentBeat(k)) return { k, prog, heard: null };
-    const from = s.time(k) + (prog + s.offsetMs) / 1000 + lag - 0.2, onset = findOnset(rec.read(from, from + 0.28), rate);
-    return { k, prog, heard: onset === null ? null : (from + onset / rate - s.time(k) - lag) * 1000 };
+    const onset = onsetNear(rec.read, s.time(k) + (prog + s.offsetMs) / 1000 + lag, rate);
+    return { k, prog, heard: onset === null ? null : (onset - s.time(k) - lag) * 1000 };
   });
   closeProbe();
   const rows = beats.filter(b => b.heard !== null), r = compareTakes(rows, s.offsetMs);
