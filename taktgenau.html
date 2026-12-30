@@ -1446,10 +1446,8 @@ function reward(kind) {
 // ---------- Ablauf ----------
 let run = null;      // laufende Übung
 const busy = () => run || starting || mic || probe; // es läuft schon etwas
-let shown = null;    // ausgewertete Session
-let trendShown = '', shownGame = false, bestShown = 0, scoreShown = null, autoStopAt = 0;
-let starting = false, wakeLock = null, skipCal = false;
-let shownLadder = null, topShown = null;
+let shown = null;    // ausgewertete Runde, siehe finishRound
+let starting = false, wakeLock = null, skipCal = false, autoStopAt = 0;
 let home = 'setup';  // wohin Kalibrierung und Prüfrunde zurückführen
 
 function show(view) {
@@ -1476,56 +1474,77 @@ async function start(mode) {
     }
     await prepareAudio();
     if (settings.source === 'sound') await openEar();
-    const cal = mode === 'cal', check = mode === 'check', plain = mode === 'play', game = plain && settings.mode === 'punkte';
-    const bpm = cal ? CAL_BPM : check ? CHECK_BPM : settings.bpm, n = plain ? settings.n : 1, beat = 60 / bpm;
-    const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
     master = openOutput(settings.volume);
-    const t0 = ctx.currentTime + 0.25;
-    const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset(), bars, pattern: exercise?.notes, click: plain ? clickKind() : 'all' });
-    run = { mode, game, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && canSub(),
-      cal: cal ? new Calibration(session) : null, ladder: plain && settings.ladder ? new Ladder(session, settings.tol, settings.inc) : null,
-      recent: [], progress: cal ? null : new Progress(session, settings.tol, game) };
+    run = createRun(mode);
     run.timer = setInterval(tick, 25);
     tick();
     say('');
-    run.title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
-    session.title = [run.title, clickName(session.click)].filter(Boolean).join(', ');
-    if (exercise) run.title = exercise.title; // beim Spielen genügt der kurze Titel
-    $('playTitle').textContent = run.title;
-    $('hint').textContent = cal ? source().cal
-      : check ? CHECK_HINT : hasInput ? source().hint : 'Kein MIDI-Eingang, nur Metronom';
-    run.lane = plain; // Kalibrierung und Prüfrunde zeigen Zahlen statt Noten
-    $('ladderBox').hidden = !run.ladder;
-    run.countIn = []; // Mikrofon: Schläge im Einzähler
-    run.exercise = exercise;
-    run.range = exercise && keyboardRange(exercise.notes);
-    run.presses = new Map(); // gezeigte Taste -> { at, color }
-    run.marks = new Map(); // Raster -> { at, factor } für Aufleuchten und Farbe
-    run.levelAt = -Infinity;
-    run.record = game && bars ? settings.records[currentKey()] || 0 : 0;
-    $('laneBox').hidden = !run.lane;
-    $('hud').hidden = !game;
-    $('streakBox').hidden = run.lane;
-    $('cue').hidden = !plain;
-    setCue('', '');
-    $('recordBox').hidden = !bars;
-    setLevel(1);
-    // Mit Noten zeigen die Felder den Fortschritt der Runde, sonst je Takt den Anteil der Treffer.
-    $('bars').hidden = cal || run.lane && !bars;
-    $('bars').className = run.lane ? 'thin' : '';
-    $('bars').replaceChildren(...Array.from({ length: run.lane && bars || 8 }, () => {
-      const el = document.createElement('div');
-      el.append(document.createElement('i'));
-      return el;
-    }));
-    show('play');
-    $('play').focus();
+    showPlay(hasInput);
     navigator.wakeLock?.request('screen').then(w => { if (run) wakeLock = w; else w.release(); }).catch(() => {});
     requestAnimationFrame(frame);
   } catch (e) {
-    if (mode !== 'check') show(mode === 'cal' ? home : 'setup');
-    say('Start nicht möglich: ' + micError(e));
+    const text = 'Start nicht möglich: ' + micError(e);
+    if (mode === 'check') throw new Error(text); // checkRound zeigt den Fehler
+    show(mode === 'cal' ? home : 'setup');
+    say(text);
   } finally { starting = false; }
+}
+
+// Alles, was zu einer laufenden Übung gehört. mode: 'play', 'cal' (Kalibrierung) oder 'check' (Prüfrunde)
+function createRun(mode) {
+  const cal = mode === 'cal', check = mode === 'check', plain = mode === 'play', game = plain && settings.mode === 'punkte';
+  const bpm = cal ? CAL_BPM : check ? CHECK_BPM : settings.bpm, n = plain ? settings.n : 1, beat = 60 / bpm;
+  const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
+  const session = new Session({
+    bpm, n, bars, start: ctx.currentTime + 0.25 + BEATS * beat, offsetMs: cal ? 0 : getOffset(),
+    pattern: exercise?.notes, click: plain ? clickKind() : 'all',
+  });
+  const title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
+  session.title = [title, clickName(session.click)].filter(Boolean).join(', ');
+  return {
+    mode, game, session, exercise,
+    title: exercise?.title ?? title, // beim Spielen genügt der kurze Titel
+    lane: plain, // Kalibrierung und Prüfrunde zeigen Zahlen statt Noten
+    sub: plain && settings.sub && canSub(),
+    cal: cal ? new Calibration(session) : null,
+    ladder: plain && settings.ladder ? new Ladder(session, settings.tol, settings.inc) : null,
+    progress: cal ? null : new Progress(session, settings.tol, game),
+    record: game && bars ? settings.records[currentKey()] || 0 : 0, recordBeaten: false,
+    nextBeat: 0, completed: false,
+    recent: [],   // letzte Anschläge für Skala und Rat
+    countIn: [], leak: false, // Mikrofon: Schläge im Einzähler, und ob es den Klick hört
+    // Anzeige
+    hint: '', result: null, levelAt: -Infinity, factor: 1,
+    viewBeat: beat, viewPlace: 0, // weich nachgeführt
+    cue: null, cueDrawn: 0, cueAt: -Infinity,
+    marks: new Map(), // Raster -> { at, factor, ok } für Aufleuchten und Farbe
+    range: exercise && keyboardRange(exercise.notes), extent: exercise && staffExtent(exercise.notes, n, exercise.hand),
+    presses: new Map(), lastPress: null, // gezeigte Taste -> { at, color }
+  };
+}
+
+function showPlay(hasInput) {
+  const { mode, game, session: { bars }, ladder, lane } = run, cal = mode === 'cal';
+  $('playTitle').textContent = run.title;
+  $('hint').textContent = cal ? source().cal
+    : mode === 'check' ? CHECK_HINT : hasInput ? source().hint : 'Kein MIDI-Eingang, nur Metronom';
+  $('ladderBox').hidden = !ladder;
+  $('laneBox').hidden = $('cue').hidden = !lane;
+  $('streakBox').hidden = lane;
+  $('hud').hidden = !game;
+  $('recordBox').hidden = !bars;
+  setCue('', '');
+  setLevel(1);
+  // Mit Noten zeigen die Felder den Fortschritt der Runde, sonst je Takt den Anteil der Treffer.
+  $('bars').hidden = cal || lane && !bars;
+  $('bars').className = lane ? 'thin' : '';
+  $('bars').replaceChildren(...Array.from({ length: lane && bars || 8 }, () => {
+    const el = document.createElement('div');
+    el.append(document.createElement('i'));
+    return el;
+  }));
+  show('play');
+  $('play').focus();
 }
 
 const roundBars = () => settings.ladder ? 0 : settings.bars;
@@ -1561,8 +1580,8 @@ function tick() {
 
 function stop() {
   if (!run) return;
-  const { mode, game, session, timer, progress, completed, cal, ladder, exercise } = run;
-  clearInterval(timer);
+  const ended = run, { mode, session, cal, completed } = ended;
+  clearInterval(ended.timer);
   master.disconnect();
   run = null;
   wakeLock?.release().catch(() => {}); wakeLock = null;
@@ -1576,17 +1595,23 @@ function stop() {
     show('setup');
     return say('Keine Anschläge aufgezeichnet.');
   }
-  shown = session;
-  bestShown = progress.best;
-  shownLadder = ladder;
-  shownGame = game;
-  topShown = ladder?.top ? { top: ladder.top, ...(game ? updateRecord(settings.records, ladderKey(), ladder.top) : {}) } : null;
+  finishRound(ended);
+}
+
+// Wertet eine Runde aus, speichert Verlauf und Rekorde und zeigt die Auswertung.
+function finishRound({ game, session, progress, completed, ladder, exercise }) {
+  const top = ladder?.top ? { top: ladder.top, ...(game ? updateRecord(settings.records, ladderKey(), ladder.top) : {}) } : null;
+  const score = game ? { score: progress.score, ...(completed ? updateRecord(settings.records, currentKey(), progress.score) : {}) } : null;
   const entry = ladder || session.bars && !completed ? null : historyEntry(session.stats(settings.tol),
     { t: Date.now(), n: session.n, bpm: session.bpm, bars: session.bars, click: session.click, ex: exercise?.id ?? '', mode: settings.mode });
-  trendShown = entry ? trendText(entry, comparable(rounds, entry)) : '';
-  if (entry) { rounds.push(entry); if (!saveHistory()) trendShown += ' Der Verlauf ließ sich nicht speichern, der Browser hat keinen Platz oder erlaubt es nicht.'; }
-  scoreShown = game ? { score: progress.score, ...(completed ? updateRecord(settings.records, currentKey(), progress.score) : {}) } : null;
+  let trend = '';
+  if (entry) {
+    trend = trendText(entry, comparable(rounds, entry));
+    rounds.push(entry);
+    if (!saveHistory()) trend += ' Der Verlauf ließ sich nicht speichern, der Browser hat keinen Platz oder erlaubt es nicht.';
+  }
   save();
+  shown = { session, game, ladder, top, score, trend, best: progress.best };
   show('review');
   renderReview();
   $('verdict').focus();
@@ -1855,91 +1880,102 @@ async function tryMic() {
 
 async function micCalibrate() {
   if (busy()) return;
-  const m = mic = { presses: [], aborted: false };
-  const abort = () => { m.aborted = true; keepOffset(); }, cancel = [['Abbrechen', abort]];
-  const wait = async done => {
-    while (!done()) {
-      await sleep(30);
-      if (m.aborted) throw m;
-      sampleClock();
-    }
-  };
-  const fail = text => { throw new Error(text); };
-  let stream, rec, out;
+  const m = mic = { presses: [], aborted: false, rec: null, out: null };
+  const abort = () => { m.aborted = true; keepOffset(); };
+  m.cancel = [['Abbrechen', abort]];
+  const stillOn = () => { if (m.aborted) throw m; };
+  let stream;
   try {
-    if (!await inputReady()) fail('Zum Kalibrieren wird ein MIDI-Eingang benötigt.');
+    if (!await inputReady()) throw new Error('Zum Kalibrieren wird ein MIDI-Eingang benötigt.');
     const sound = settings.source === 'sound';
     askForMic(abort);
     if (!sound) stream = await openMic();
-    if (m.aborted) throw m;
+    stillOn();
     await prepareAudio();
-    if (m.aborted) throw m;
-    rec = sound ? await openEar() : await openRecorder(stream);
-    if (m.aborted) throw m;
-    rec.restart();
-    out = openOutput(Math.max(0.5, settings.volume));
-    const template = clicks.accent.getChannelData(0), rate = ctx.sampleRate;
-
-    const measureClicks = async (count, title) => {
-      calView(title, [], 'Bitte kurz still sein und nichts spielen.', cancel);
-      const t0 = ctx.currentTime + 0.4, times = Array.from({ length: count }, (_, i) => t0 + i * 0.6);
-      for (const t of times) playAt(clicks.accent, out, t);
-      await wait(() => {
-        setText('calBig', `${times.filter(t => t <= ctx.currentTime).length} / ${count}`);
-        return ctx.currentTime > times.at(-1) + 0.75;
-      });
-      return clickDelay(times.map(t => rec.read(t, t + 0.58)), template, rate)
-        ?? fail('Der Klick war im Mikrofon nicht zu hören. Stell ihn lauter oder halte den Kopfhörer ans Mikrofon.');
-    };
-
+    stillOn();
+    m.rec = sound ? await openEar() : await openRecorder(stream);
+    stillOn();
+    m.rec.restart();
+    m.out = openOutput(Math.max(0.5, settings.volume));
     if (sound) {
       // Klick und Schläge laufen über dasselbe Mikrofon, die Verzögerung des Klicks ist schon der ganze Versatz.
-      const click = await measureClicks(MIC_KEYS, 'Klick messen');
-      showOffsetResult('Versatz gemessen', Math.round(click.mean), click.sd / Math.sqrt(MIC_KEYS), 'So viel später als geplant steht der Klick in der Aufnahme. Setz jetzt den Kopfhörer auf.', true, micCalibrate);
-      return showDetails([['Klick in der Aufnahme', `${fmtMs(click.mean)} ms`, `± ${fmtMs(click.sd)}`]], 'Klick und Schläge nimmt dasselbe Mikrofon auf. Deshalb genügt die Verzögerung des Klicks. ± ist die Streuung der einzelnen Klicks.');
+      return showClickResult(await measureClicks(m, MIC_KEYS, 'Klick messen'));
     }
-    const before = await measureClicks(MIC_CLICKS, 'Klick messen');
-    m.presses = [];
-    const howTo = source().act + ', kurz und kräftig, mit einer kleinen Pause danach. Der Takt ist egal.';
-    calView('Jetzt anschlagen', [], howTo, cancel);
-    const strikes = [], end = ctx.currentTime + 60;
-    let last = -Infinity, tried = 0;
-    await wait(() => {
-      // Ein Anschlag wird erst ausgewertet, wenn sein Geräusch sicher in der Aufnahme steht.
-      while (m.presses.length && ctx.currentTime > toAudio(m.presses[0]) + before.mean / 1000 + 0.25) {
-        const at = m.presses.shift(), close = at - last < MIC_GAP;
-        last = at;
-        if (close) { setText('calText', 'Etwas langsamer, damit sich die Geräusche nicht überlagern.'); continue; }
-        const onset = onsetNear(rec.read, toAudio(at) + before.mean / 1000, rate);
-        tried++;
-        if (onset === null) { setText('calText', 'Zu leise. Schlag kräftiger an oder stell das Mikrofon näher heran.'); continue; }
-        strikes.push((toAudio(at) - onset) * 1000);
-        setText('calText', howTo);
-      }
-      setText('calBig', `${strikes.length} / ${MIC_KEYS}`);
-      if (ctx.currentTime > end || tried >= MIC_MAX && strikes.length < MIC_KEYS)
-        fail('Es waren zu wenige Anschläge zu erkennen. Stell das Mikrofon näher heran.');
-      return strikes.length >= MIC_KEYS;
-    });
-    const after = await measureClicks(MIC_CHECK, 'Gegenprobe');
-    const r = micResult(before.mean, after.mean, strikes);
-    if (r.error) fail(r.error);
-    showOffsetResult('Versatz gemessen', r.offsetMs, r.se, `Gemessen an ${strikes.length} Anschlägen. Die Gegenprobe bestätigt die Tonausgabe.`, true, micCalibrate);
-    showDetails([
-      ['Klick in der Aufnahme', `${fmtMs(r.click)} ms`, `± ${fmtMs(Math.max(before.sd, after.sd))}`],
-      ['Gegenprobe gegenüber Beginn', `${fmtMs(after.mean - before.mean)} ms`, ''],
-      ['Meldung gegenüber Geräusch', `${fmtMs(r.key)} ms`, `± ${fmtMs(r.keySd)}`],
-      ['Verwendete Anschläge', String(r.used), `von ${strikes.length}`],
-    ]);
+    const before = await measureClicks(m, MIC_CLICKS, 'Klick messen');
+    const strikes = await measureStrikes(m, before.mean / 1000);
+    const after = await measureClicks(m, MIC_CHECK, 'Gegenprobe');
+    showMicResult(before, after, strikes);
   } catch (e) {
     if (m.aborted) return;
     calView('Messung nicht gelungen', [], micError(e), [['Nochmal messen', micCalibrate], ['Ohne Mikrofon messen', () => start('cal')], ['Zurück', keepOffset]]);
   } finally {
-    if (rec !== ear) rec?.close();
-    out?.disconnect();
+    if (m.rec !== ear) m.rec?.close();
+    m.out?.disconnect();
     stopStream(stream);
     if (mic === m) mic = null;
   }
+}
+// Wartet, bis done() zutrifft. Wirft m, wenn die Messung m abgebrochen wurde.
+async function waitFor(m, done) {
+  while (!done()) {
+    await sleep(30);
+    if (m.aborted) throw m;
+    sampleClock();
+  }
+}
+// Verzögerung des Klicks in der Aufnahme: { mean, sd } in ms
+async function measureClicks(m, count, title) {
+  calView(title, [], 'Bitte kurz still sein und nichts spielen.', m.cancel);
+  const t0 = ctx.currentTime + 0.4, times = Array.from({ length: count }, (_, i) => t0 + i * 0.6);
+  for (const t of times) playAt(clicks.accent, m.out, t);
+  await waitFor(m, () => {
+    setText('calBig', `${times.filter(t => t <= ctx.currentTime).length} / ${count}`);
+    return ctx.currentTime > times.at(-1) + 0.75;
+  });
+  const delay = clickDelay(times.map(t => m.rec.read(t, t + 0.58)), clicks.accent.getChannelData(0), ctx.sampleRate);
+  if (!delay) throw new Error('Der Klick war im Mikrofon nicht zu hören. Stell ihn lauter oder halte den Kopfhörer ans Mikrofon.');
+  return delay;
+}
+// Gemeldete Zeit minus Zeit des Geräuschs je Anschlag in ms. lag: Verzögerung des Klicks in s
+async function measureStrikes(m, lag) {
+  m.presses = [];
+  const howTo = source().act + ', kurz und kräftig, mit einer kleinen Pause danach. Der Takt ist egal.';
+  calView('Jetzt anschlagen', [], howTo, m.cancel);
+  const strikes = [], end = ctx.currentTime + 60;
+  let last = -Infinity, tried = 0;
+  await waitFor(m, () => {
+    // Ein Anschlag wird erst ausgewertet, wenn sein Geräusch sicher in der Aufnahme steht.
+    while (m.presses.length && ctx.currentTime > toAudio(m.presses[0]) + lag + 0.25) {
+      const at = m.presses.shift(), close = at - last < MIC_GAP;
+      last = at;
+      if (close) { setText('calText', 'Etwas langsamer, damit sich die Geräusche nicht überlagern.'); continue; }
+      const onset = onsetNear(m.rec.read, toAudio(at) + lag, ctx.sampleRate);
+      tried++;
+      if (onset === null) { setText('calText', 'Zu leise. Schlag kräftiger an oder stell das Mikrofon näher heran.'); continue; }
+      strikes.push((toAudio(at) - onset) * 1000);
+      setText('calText', howTo);
+    }
+    setText('calBig', `${strikes.length} / ${MIC_KEYS}`);
+    if (ctx.currentTime > end || tried >= MIC_MAX && strikes.length < MIC_KEYS)
+      throw new Error('Es waren zu wenige Anschläge zu erkennen. Stell das Mikrofon näher heran.');
+    return strikes.length >= MIC_KEYS;
+  });
+  return strikes;
+}
+function showClickResult(click) {
+  showOffsetResult('Versatz gemessen', Math.round(click.mean), click.sd / Math.sqrt(MIC_KEYS), 'So viel später als geplant steht der Klick in der Aufnahme. Setz jetzt den Kopfhörer auf.', true, micCalibrate);
+  showDetails([['Klick in der Aufnahme', `${fmtMs(click.mean)} ms`, `± ${fmtMs(click.sd)}`]], 'Klick und Schläge nimmt dasselbe Mikrofon auf. Deshalb genügt die Verzögerung des Klicks. ± ist die Streuung der einzelnen Klicks.');
+}
+function showMicResult(before, after, strikes) {
+  const r = micResult(before.mean, after.mean, strikes);
+  if (r.error) throw new Error(r.error);
+  showOffsetResult('Versatz gemessen', r.offsetMs, r.se, `Gemessen an ${strikes.length} Anschlägen. Die Gegenprobe bestätigt die Tonausgabe.`, true, micCalibrate);
+  showDetails([
+    ['Klick in der Aufnahme', `${fmtMs(r.click)} ms`, `± ${fmtMs(Math.max(before.sd, after.sd))}`],
+    ['Gegenprobe gegenüber Beginn', `${fmtMs(after.mean - before.mean)} ms`, ''],
+    ['Meldung gegenüber Geräusch', `${fmtMs(r.key)} ms`, `± ${fmtMs(r.keySd)}`],
+    ['Verwendete Anschläge', String(r.used), `von ${strikes.length}`],
+  ]);
 }
 
 // ---------- Prüfrunde ----------
@@ -1968,7 +2004,6 @@ async function checkRound() {
     p.rec = await openRecorder(stream);
     if (!stillOn()) return p.rec.close();
     await start('check');
-    if (!run) throw new Error($('message').textContent);
   } catch (e) {
     if (stillOn()) checkFailed(micError(e));
   }
@@ -2099,40 +2134,8 @@ async function runBench() {
     rec.restart();
     const live = bench = new LiveCompare(ctx.currentTime + 0.5, getOffset(), clicks.accent.getChannelData(0), ctx.sampleRate, rec.read);
     m.finish = () => { m.done = true; };
-    $('benchTitle').textContent = 'Hör kurz zu';
-    $('benchText').textContent = 'Drei Klicks lang misst das Programm, wann der Klick im Mikrofon ankommt.';
-    setButtons('benchActions', [['Fertig', m.finish]]);
-    showBench();
-    show('bench');
-    drawBench();
-    $('benchTitle').focus();
-
-    let next = 0, ready = false;
-    while (!m.done) {
-      await sleep(30);
-      sampleClock();
-      const now = ctx.currentTime;
-      for (; live.clickTime(next) < now + 0.3; next++) playAt(clicks.accent, out, live.clickTime(next));
-      live.listen(now);
-      if (!live.click) {
-        m.presses.length = 0;
-        if (live.lags.length >= 8) throw new Error('Der Klick war im Mikrofon nicht eindeutig zu hören. Stell den Lautsprecher lauter oder das Mikrofon näher heran.');
-        continue;
-      }
-      if (!ready) {
-        ready = true;
-        $('benchTitle').textContent = 'Jetzt spielen';
-        $('benchText').textContent = 'Ein Schlag auf den Klick, einer genau in die Mitte bis zum nächsten.';
-      }
-      // Ein Anschlag wird erst ausgewertet, wenn sein Geräusch sicher in der Aufnahme steht.
-      while (m.presses.length && now > toAudio(m.presses[0]) + live.click.mean / 1000 + 0.25) {
-        const row = live.hit(toAudio(m.presses.shift()));
-        if (row.why !== 'click') setText('benchText', BENCH_WHY[row.why] ?? 'Verglichen. Spiel einfach weiter.');
-        if (row.heard !== null) drawBench();
-        showBench();
-      }
-      if (now > live.start + LIVE_SECONDS) m.done = true;
-    }
+    openBench(m.finish);
+    await compareStrikes(m, live, out);
     finishBench();
   } catch (e) {
     if (!m.aborted) calView('Vergleich nicht gelungen', [], micError(e), [['Nochmal', runBench], backButton]);
@@ -2141,6 +2144,46 @@ async function runBench() {
     out?.disconnect();
     stopStream(stream);
     if (mic === m) mic = null;
+  }
+}
+
+function openBench(finish) {
+  $('benchTitle').textContent = 'Hör kurz zu';
+  $('benchText').textContent = 'Drei Klicks lang misst das Programm, wann der Klick im Mikrofon ankommt.';
+  setButtons('benchActions', [['Fertig', finish]]);
+  showBench();
+  show('bench');
+  drawBench();
+  $('benchTitle').focus();
+}
+
+// Spielt den Klick und vergleicht jeden Anschlag, bis m.done gesetzt oder die Zeit um ist.
+async function compareStrikes(m, live, out) {
+  let next = 0, ready = false;
+  while (!m.done) {
+    await sleep(30);
+    sampleClock();
+    const now = ctx.currentTime;
+    for (; live.clickTime(next) < now + 0.3; next++) playAt(clicks.accent, out, live.clickTime(next));
+    live.listen(now);
+    if (!live.click) {
+      m.presses.length = 0;
+      if (live.lags.length >= 8) throw new Error('Der Klick war im Mikrofon nicht eindeutig zu hören. Stell den Lautsprecher lauter oder das Mikrofon näher heran.');
+      continue;
+    }
+    if (!ready) {
+      ready = true;
+      $('benchTitle').textContent = 'Jetzt spielen';
+      $('benchText').textContent = 'Ein Schlag auf den Klick, einer genau in die Mitte bis zum nächsten.';
+    }
+    // Ein Anschlag wird erst ausgewertet, wenn sein Geräusch sicher in der Aufnahme steht.
+    while (m.presses.length && now > toAudio(m.presses[0]) + live.click.mean / 1000 + 0.25) {
+      const row = live.hit(toAudio(m.presses.shift()));
+      if (row.why !== 'click') setText('benchText', BENCH_WHY[row.why] ?? 'Verglichen. Spiel einfach weiter.');
+      if (row.heard !== null) drawBench();
+      showBench();
+    }
+    if (now > live.start + LIVE_SECONDS) m.done = true;
   }
 }
 
@@ -2378,11 +2421,11 @@ function updateCue(now) {
   }
   const target = cuePlace(run.recent, s.n);
   if (target === null) { run.cue = null; return setCue('', ''); }
-  run.cue = run.cue == null ? target : run.cue + (target - run.cue) * (1 - Math.exp((run.cueDrawn - t) / 150)); // unabhängig von der Bildrate
+  run.cue = run.cue === null ? target : run.cue + (target - run.cue) * (1 - Math.exp((run.cueDrawn - t) / 150)); // unabhängig von der Bildrate
   run.cueDrawn = t;
   const { state, text } = placeCue(run.cue);
   // Der Text wechselt höchstens alle 0,8 Sekunden, sonst flackert er an den Grenzen.
-  if (text === $('cue').textContent || t - (run.cueAt ?? -Infinity) < 800) return;
+  if (text === $('cue').textContent || t - run.cueAt < 800) return;
   run.cueAt = t;
   setCue(state, text);
 }
@@ -2407,7 +2450,7 @@ function drawMeter() {
     g.globalAlpha = 1;
   });
   line(g, cx, top - 4, cx, bottom + 4, colors.ink, 3);
-  if (run.cue != null) {
+  if (run.cue !== null) {
     const x = X(run.cue), state = placeState(run.cue);
     g.fillStyle = state === 'on' ? colors.in : state === 'far' ? colors.out : colors.ink;
     g.beginPath(); g.moveTo(x - 11, 0); g.lineTo(x + 11, 0); g.lineTo(x, 15); g.fill();
@@ -2490,7 +2533,7 @@ function drawRhythmLane(g, w, top, laneH, now, seconds) {
 function drawStaffLane(g, w, top, laneH, now, seconds) {
   const s = run.session, { key, hand, notes } = run.exercise, left = hand === 'left', n = s.n;
   const keysW = w < 700 ? 0 : 92, W = w - keysW, speed = W / seconds, base = notes[0].staff - staffPos(notes[0], hand);
-  const ext = run.extent ??= staffExtent(notes, n, hand);
+  const ext = run.extent;
   // Der Linienabstand richtet sich nach der Höhe und danach, wie dicht die Noten stehen.
   const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat / n * speed / 1.35));
   const line0 = top + laneH / 2 - (ext.top + ext.bottom) / 2 * S; // oberste Notenlinie
@@ -2778,7 +2821,7 @@ let points = []; // für die Abfrage per Maus
 function drawTimeline() {
   const { g, w, h } = prep($('timeline'));
   const left = 48, top = 12, bottom = h - 24, pw = w - left;
-  const s = shown, tol = s.tolerance(settings.tol), max = scaleMax(s, tol, median([...s.hits.values()]));
+  const s = shown.session, tol = s.tolerance(settings.tol), max = scaleMax(s, tol, median([...s.hits.values()]));
   const mid = (top + bottom) / 2;
   const from = s.time(s.first) - s.step, to = s.time(s.last + 1);
   const x = t => left + (t - from) / (to - from) * pw;
@@ -2883,65 +2926,65 @@ function renderDrift(d) {
   const num = (v, o) => v.toLocaleString('de-DE', { maximumFractionDigits: 1, ...o });
   // Bei steigendem Tempo gibt es keinen einzelnen Sollwert, deshalb in Prozent.
   if (d.state === 'unclear') setKpi('kDrift', '–');
-  else if (shownLadder) setKpi('kDrift', num((d.factor - 1) * 100, { signDisplay: 'exceptZero' }), '%');
-  else setKpi('kDrift', num(shown.bpm * d.factor), d.state === 'held' ? 'BPM' : `statt ${shown.bpm} BPM`);
+  else if (shown.ladder) setKpi('kDrift', num((d.factor - 1) * 100, { signDisplay: 'exceptZero' }), '%');
+  else setKpi('kDrift', num(shown.session.bpm * d.factor), d.state === 'held' ? 'BPM' : `statt ${shown.session.bpm} BPM`);
   $('kDriftLabel').textContent = DRIFT[d.state];
 }
 
 function renderReview() {
-  const st = shown.stats(settings.tol), m = Math.round(Math.abs(st.mean));
-  $('reviewTitle').textContent = shown.title;
+  const { session, game, ladder, score, trend, best } = shown, st = session.stats(settings.tol), m = Math.round(Math.abs(st.mean));
+  $('reviewTitle').textContent = session.title;
   $('verdict').textContent = summarize(st);
   $('kRate').textContent = $('dRate').textContent = Math.round(st.rate * 100) + ' %';
-  // Bei schnellen Noten wird die Toleranz auf ein Viertel des Rasterschritts begrenzt.
   setKpi('kPlace', m, m === 0 ? 'ms' : `ms zu ${st.mean < 0 ? 'früh' : 'spät'}`);
-  $('kRateLabel').textContent = $('dRateLabel').textContent = `Treffer${shown.pattern ? ' mit richtigem Ton' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
-  $('kBest').textContent = bestShown;
-  $('review').classList.toggle('gaming', shownGame);
+  // Bei schnellen Noten wird die Toleranz auf ein Viertel des Rasterschritts begrenzt.
+  $('kRateLabel').textContent = $('dRateLabel').textContent = `Treffer${session.pattern ? ' mit richtigem Ton' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
+  $('kBest').textContent = best;
+  $('review').classList.toggle('gaming', game);
   setKpi('kAcc', Math.round(st.acc), 'ms');
-  $('trend').textContent = trendShown;
-  renderDrift(shown.drift());
+  $('trend').textContent = trend;
+  renderDrift(session.drift());
   const stars = st.expected < 16 ? 0 : starsFor(st.rate);
   $('kStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
   $('kStars').setAttribute('aria-label', `${stars} von 3 Sternen`);
   $('kStarsLabel').textContent = stars === 3 ? 'Volle Wertung' : `Nächster Stern ab ${[70, 85, 95][stars]} %`;
-  $('scoreTile').hidden = !scoreShown;
-  if (scoreShown) {
-    const { score, isNew, previous } = scoreShown;
-    $('kScore').textContent = fmtNum(score);
-    $('kScoreLabel').textContent = isNew ? 'Punkte, neuer Rekord' : previous ? `Punkte, Rekord ${fmtNum(previous)}` : 'Punkte';
+  $('scoreTile').hidden = !score;
+  if (score) {
+    $('kScore').textContent = fmtNum(score.score);
+    $('kScoreLabel').textContent = score.isNew ? 'Punkte, neuer Rekord' : score.previous ? `Punkte, Rekord ${fmtNum(score.previous)}` : 'Punkte';
   }
   setKpi('kSd', '± ' + Math.round(st.sd), 'ms');
   setKpi('kEven', Math.round(st.even * 100), '%');
   setKpi('kMiss', st.missed, `von ${st.expected}`);
   setKpi('kExtra', st.extra);
-  const pitched = !!shown.pattern;
+  const pitched = !!session.pattern;
   $('wrongRow').hidden = $('fingerPanel').hidden = !pitched;
   $('outLabel').textContent = pitched ? 'außerhalb oder falscher Ton' : 'außerhalb';
   setKpi('kWrong', st.wrong, `von ${st.count}`);
-  $('ladderTile').hidden = $('tempoPanel').hidden = !shownLadder;
-  if (shownLadder) renderLadder();
-  const sug = shownLadder ? shownLadder.suggest() : suggestTempo(st, shown.bpm, !settings.sub && canSub());
+  $('ladderTile').hidden = $('tempoPanel').hidden = !ladder;
+  if (ladder) renderLadder();
+  const sug = ladder ? ladder.suggest() : suggestTempo(st, session.bpm, !settings.sub && canSub());
   nextBpm = sug.bpm; nextSub = !!sug.sub;
   $('suggestion').textContent = sug.text;
-  $('nextTempo').hidden = nextBpm === shown.bpm && !nextSub;
-  $('nextTempo').textContent = nextSub ? 'Mit Unterteilung' : `${shownLadder ? 'Ab' : 'Mit'} ${nextBpm} BPM`;
+  $('nextTempo').hidden = nextBpm === session.bpm && !nextSub;
+  $('nextTempo').textContent = nextSub ? 'Mit Unterteilung' : `${ladder ? 'Ab' : 'Mit'} ${nextBpm} BPM`;
   $('again').classList.toggle('primary', $('nextTempo').hidden);
   $('readout').textContent = '';
-  $('profileTitle').textContent = shown.n === 1 ? 'Profil pro Schlag' : 'Profil pro Position im Schlag';
+  $('profileTitle').textContent = session.n === 1 ? 'Profil pro Schlag' : 'Profil pro Position im Schlag';
   drawReview(st);
 }
 function drawReview(st) {
   drawTimeline();
   if (!$('more').open) return; // zugeklappt haben die Bilder keine Größe
   drawProfile('profile', st.profile, st.tol);
-  if (shown.pattern) drawProfile('fingers', st.fingers, st.tol);
+  if (shown.session.pattern) drawProfile('fingers', st.fingers, st.tol);
 }
 
 function renderLadder() {
-  setKpi('kTop', topShown?.top ?? '–', topShown ? 'BPM' : '');
-  $('kTopLabel').textContent = !topShown ? 'noch keine Stufe geschafft' : !shownGame ? 'höchstes geschafftes Tempo' : topShown.isNew ? 'geschafft, neuer Rekord' : `geschafft, Rekord ${topShown.previous} BPM`;
-  const rows = shownLadder.byTempo().map(({ bpm, rate, tries, passed }) => {
+  const { game, ladder, top } = shown;
+  setKpi('kTop', top?.top ?? '–', top ? 'BPM' : '');
+  $('kTopLabel').textContent = !top ? 'noch keine Stufe geschafft' : !game ? 'höchstes geschafftes Tempo' : top.isNew ? 'geschafft, neuer Rekord' : `geschafft, Rekord ${top.previous} BPM`;
+  const rows = ladder.byTempo().map(({ bpm, rate, tries, passed }) => {
     const row = document.createElement('div'), name = document.createElement('span'), bar = document.createElement('span'), fill = document.createElement('i'), text = document.createElement('span');
     name.textContent = bpm + ' BPM';
     bar.className = passed ? 'bar' : 'bar low'; fill.style.width = rate * 100 + '%'; bar.append(fill);
@@ -2975,7 +3018,7 @@ function frame() {
   const beat = beatAt(now);
   document.querySelectorAll('#beats i').forEach((e, i) => e.classList.toggle('on', beat >= 0 && beat % BEATS === i));
   if (p) {
-    run.viewPlace = (run.viewPlace ?? 0) + (run.session.place() - (run.viewPlace ?? 0)) * 0.08; // weich nachgeführt
+    run.viewPlace += (run.session.place() - run.viewPlace) * 0.08;
     const hint = p.advance(now);
     if (hint !== null) run.hint = hint;
     const stage = run.ladder?.stage;
@@ -3072,7 +3115,7 @@ $('toHistory').onclick = () => { say(''); openHistory('setup'); };
 $('more').open = !!settings.details;
 $('more').ontoggle = () => {
   settings.details = $('more').open; save();
-  if (shown && !$('review').hidden) drawReview(shown.stats(settings.tol));
+  if (shown && !$('review').hidden) drawReview(shown.session.stats(settings.tol));
 };
 $('reviewHistory').onclick = () => openHistory('review');
 $('historyDone').onclick = () => { show(historyBack); redraw(); $(historyBack === 'review' ? 'verdict' : 'start').focus(); };
@@ -3163,7 +3206,7 @@ $('timeline').onpointermove = e => {
   if (!points.length) return;
   const px = e.offsetX;
   const p = points.reduce((a, b) => Math.abs(b.x - px) < Math.abs(a.x - px) ? b : a);
-  const n = shown.n;
+  const { n } = shown.session;
   $('readout').textContent = `${beatName(Math.floor(p.k / n))}${n > 1 ? `, Note ${p.k % n + 1}` : ''}: ${p.text}`;
 };
 $('timeline').onpointerleave = () => { $('readout').textContent = ''; };
@@ -3174,7 +3217,7 @@ function redraw() {
   if (!$('check').hidden) drawWave();
   if (!$('bench').hidden) drawBench();
   if (!$('history').hidden && rounds.length) drawHistory();
-  if (!$('review').hidden) drawReview(shown.stats(settings.tol));
+  if (!$('review').hidden) drawReview(shown.session.stats(settings.tol));
 }
 
 readColors();
