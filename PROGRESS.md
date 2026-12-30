@@ -32,13 +32,14 @@ Geplantes steht in `ROADMAP.md`.
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
 - Aufgabe auf der Startseite als großes Notenbild im Blatt: Umschalter „Nur Rhythmus / Klavier“, bei Klavier daneben Übung, Tonart und Hand, erster Takt (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; ohne Klavier der Rhythmus auf einer Linie
 - Einheiten als Noten statt als Zahlen
-- Laufzeile im Klaviermodus als laufende Notenzeile mit Schlüssel, Vorzeichen, Balken und Fingersatz; rechts eine senkrechte Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen (unter 700 px Breite ausgeblendet)
+- Laufzeile im Klaviermodus als laufende Notenzeile mit Schlüssel, Vorzeichen, Balken und Fingersatz; rechts eine senkrechte Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen (unter 700 px Breite ausgeblendet) Die nächste Taste ist ganz gelb gefärbt.
 - Auswertung mit Sternen, Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
 
 ## Entscheidungen
 
 - Blätter und Zeichenflächen sind immer hell. Bei dunklem Systemdesign wird nur die Umgebung dunkel. Das ersetzt die frühere Regel, dass die Spielansicht immer dunkel ist: Das Blatt soll beim Start stehen bleiben.
 - Schrift bleibt Bahnschrift, damit nichts eingebettet werden muss.
+- Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
 - Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
 - Abweichungen in ms, negativ heißt zu früh.

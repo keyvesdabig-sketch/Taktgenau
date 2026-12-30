@@ -141,10 +141,13 @@ canvas { display: block; width: 100%; }
 #big { font-size: clamp(100px, 28vh, 240px); font-weight: 600; line-height: 1; }
 #bigLabel { font-size: 20px; }
 #best { color: var(--ink2); font-size: 18px; min-height: 26px; margin-top: 4px; }
-#meter { height: 120px; }
+#cue { text-align: center; font-size: 24px; font-weight: 600; min-height: 34px; margin: 4px 0 6px; transition: color .25s; }
+#cue[data-state=on] { color: var(--in); }
+#cue[data-state=far] { color: var(--out); }
+#meter { height: 84px; }
 #laneBox { position: relative; flex: 1; min-height: 260px; }
 #lane { position: absolute; inset: 0; height: 100%; }
-#hint { margin-top: 8px; text-align: center; font-size: 24px; font-weight: 600; min-height: 36px; }
+#hint { margin-top: 6px; text-align: center; font-size: 18px; color: var(--ink2); min-height: 26px; }
 #bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 #bars div { position: relative; height: 48px; border-radius: 4px; background: var(--chip); overflow: hidden; border: 2px solid transparent; }
 #bars div.now { border-color: var(--ink2); }
@@ -242,8 +245,8 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   #beats { gap: 8px; }
   #beats i { width: 16px; height: 16px; }
   #big { font-size: clamp(90px, 22vh, 160px); }
-  #meter { height: 100px; }
-  #hint { font-size: 19px; }
+  #cue { font-size: 18px; min-height: 50px; }
+  #hint { font-size: 16px; }
   #bars { gap: 4px; }
   #bars div { height: 40px; }
   #hud { gap: 6px 24px; }
@@ -371,7 +374,8 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
         <div id="best"></div>
       </div>
       <div id="laneBox"><canvas id="lane" role="img" aria-label="Notenzeile: Noten kommen von rechts, an der Jetzt-Linie spielst du sie"></canvas></div>
-      <canvas id="meter" role="img" aria-label="Letzte Anschläge: links zu früh, rechts zu spät"></canvas>
+      <p id="cue"></p>
+      <canvas id="meter" role="img" aria-label="Deine Lage zum Klick: links zu früh, rechts zu spät"></canvas>
       <p id="hint"></p>
     </div>
     <div id="bars" aria-hidden="true"></div>
@@ -514,6 +518,13 @@ const PLACE_WINDOW = 16, PLACE_ON = 10, PLACE_FAR = 30;
 function placeName(ms) {
   const r = Math.round(Math.abs(ms));
   return r <= PLACE_ON ? 'auf dem Klick' : `${r <= PLACE_FAR ? 'etwas' : 'deutlich'} ${ms < 0 ? 'früh' : 'spät'}`;
+}
+
+// Rückmeldung beim Spielen: wo liegst du, und was hilft?
+function placeCue(ms) {
+  const r = Math.round(Math.abs(ms)), far = r > PLACE_FAR;
+  if (r <= PLACE_ON) return { state: 'on', text: 'Genau auf dem Klick' };
+  return { state: far ? 'far' : 'near', text: `${far ? 'Deutlich' : 'Etwas'} ${ms < 0 ? 'vor' : 'hinter'} dem Klick: spiel ${far ? '' : 'ein wenig '}${ms < 0 ? 'später' : 'früher'}` };
 }
 
 // Klickarten: 'all', 'backbeat' (2 und 4) oder Pausen als 'Takte mit Klick+Takte Stille'.
@@ -841,11 +852,8 @@ class Progress {
 
   hint(bar, before) {
     if (this.record) return 'Neue beste Serie';
-    if (bar.clean && Math.abs(bar.mean) > PLACE_FAR) return `Gleichmäßig, aber zu ${bar.mean < 0 ? 'früh' : 'spät'}`;
     if (this.cleanRun > 1) return `${this.cleanRun} saubere Takte in Folge`;
     if (bar.clean) return 'Sauberer Takt';
-    if (bar.played >= this.barSteps / 2 && Math.abs(bar.mean) > this.tol / 2)
-      return bar.mean < 0 ? 'Etwas ruhiger, du treibst' : 'Bleib dran, du schleppst';
     if (before?.played && bar.fraction - before.fraction >= 0.2) return 'Besser als der Takt davor';
     return '';
   }
@@ -1210,7 +1218,9 @@ async function start(mode) {
     run.levelAt = -Infinity;
     run.record = run.lane && bars ? settings.records[currentKey()] || 0 : 0;
     $('hud').hidden = $('laneBox').hidden = !run.lane;
-    $('streakBox').hidden = $('meter').hidden = run.lane;
+    $('streakBox').hidden = run.lane;
+    $('cue').hidden = !plain;
+    setCue('', '');
     $('recordBox').hidden = !bars;
     setLevel(1);
     // Mit Noten zeigen die Felder den Fortschritt der Runde, sonst je Takt den Anteil der Treffer.
@@ -1729,7 +1739,7 @@ function register(t, note) {
   run.cal?.add(r);
   const result = run.progress?.hit(r);
   if (run.lane) onResult(r, result);
-  run.recent.push({ dev: r.dev, at: performance.now(), ok: result?.points > 0 });
+  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok: result?.points > 0 });
   if (run.recent.length > 12) run.recent.shift();
 }
 
@@ -1816,37 +1826,57 @@ function yAxis(g, w, left, top, bottom, max) {
 
 const scaleMax = (s, tol, place) => Math.min(s.step * 500, Math.max(60, tol * 1.5, Math.abs(place) + tol * 2));
 
-// Live-Skala: links zu früh, rechts zu spät, ältere Anschläge verblassen.
+const setCue = (state, text) => { $('cue').dataset.state = state; setText('cue', text); };
+// Lage der letzten Anschläge zum Klick. Kürzer als die Lage der Wertung, damit man sich beim Spielen daran ausrichten kann.
+function updateCue(now) {
+  const s = run.session, t = performance.now();
+  if (s.silent(Math.max(0, Math.round(s.indexAt(now))))) {
+    run.cue = null; run.recent.length = 0;
+    return setCue('', 'Klick pausiert: halte das Tempo');
+  }
+  const devs = run.recent.filter(p => !p.extra).slice(-Math.max(5, Math.min(8, 2 * s.n))).map(p => p.dev);
+  if (devs.length < 4) { run.cue = null; return setCue('', ''); }
+  const target = median(devs);
+  run.cue = run.cue == null ? target : run.cue + (target - run.cue) * (1 - Math.exp((run.cueDrawn - t) / 150)); // unabhängig von der Bildrate
+  run.cueDrawn = t;
+  const { state, text } = placeCue(run.cue);
+  // Der Text wechselt höchstens alle 0,8 Sekunden, sonst flackert er an den Grenzen.
+  if (text === $('cue').textContent || t - (run.cueAt ?? -Infinity) < 800) return;
+  run.cueAt = t;
+  setCue(state, text);
+}
+
+// Live-Skala: in der Mitte der Klick, links zu früh, rechts zu spät. Der große Zeiger ist die eigene Lage, die Striche sind die letzten Anschläge.
 function drawMeter() {
   const { g, w, h } = prep($('meter'));
-  const cal = run.mode === 'cal', tol = cal ? 0 : run.progress.tol;
-  const max = cal ? (run.cal.phase === 'check' ? 60 : 200) : scaleMax(run.session, tol, run.viewPlace);
-  const cx = w / 2, half = w / 2 - 12, top = 4, bottom = h - 26, mid = (top + bottom) / 2;
+  const cal = run.mode === 'cal', place = run.mode === 'play' ? run.cue : null;
+  const max = cal ? (run.cal.phase === 'check' ? 60 : 200) : scaleMax(run.session, run.progress.tol, run.viewPlace);
+  const cx = w / 2, half = w / 2 - 14, top = 14, bottom = h - 26, mid = (top + bottom) / 2;
+  const X = ms => cx + Math.max(-1, Math.min(1, ms / max)) * half;
   g.fillStyle = colors.page; g.beginPath(); g.roundRect(0, top, w, bottom - top, 6); g.fill();
-  const bw = tol / max * half;
-  // Das Band liegt um die eigene Lage, der Strich in der Mitte ist der Klick.
-  const px = cx + (cal ? 0 : Math.max(-1, Math.min(1, run.viewPlace / max))) * half, b0 = Math.max(0, px - bw), b1 = Math.min(w, px + bw);
-  g.fillStyle = colors.band; g.fillRect(b0, top, b1 - b0, bottom - top);
-  if (!cal) { g.setLineDash([4, 4]); line(g, px, top, px, bottom, colors.in, 2); g.setLineDash([]); }
-  line(g, cx, top, cx, bottom, colors.ink2, 2);
-  g.font = '16px Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
-  g.fillStyle = colors.ink2;
-  g.textAlign = 'left'; g.fillText('zu früh', 2, h - 10);
-  g.textAlign = 'right'; g.fillText('zu spät', w - 2, h - 10);
-  g.textAlign = 'center'; g.fillText('genau', cx, h - 10);
+  if (!cal) { g.fillStyle = colors.band; g.fillRect(X(-PLACE_ON), top, X(PLACE_ON) - X(-PLACE_ON), bottom - top); }
   const t = performance.now(), n = run.recent.length;
   run.recent.forEach((p, i) => {
     const newest = i === n - 1, age = (t - p.at) / 4000;
-    const alpha = Math.min(1 - age, newest ? 1 : 0.6 * (i + 1) / n);
+    const alpha = Math.min(1 - age, newest ? 0.9 : 0.5 * (i + 1) / n);
     if (alpha <= 0) return;
-    const x = cx + Math.max(-1, Math.min(1, p.dev / max)) * half;
-    const hh = (bottom - top) * (newest ? 0.42 : 0.26), inside = cal || p.ok;
+    const hh = (bottom - top) * (newest ? 0.4 : 0.28);
     g.globalAlpha = alpha;
-    g.beginPath(); g.roundRect(x - 5, mid - hh, 10, 2 * hh, 5);
-    if (inside) { g.fillStyle = colors.in; g.fill(); }
-    else { g.strokeStyle = colors.out; g.lineWidth = 3; g.stroke(); }
+    line(g, X(p.dev), mid - hh, X(p.dev), mid + hh, cal || p.ok ? colors.in : colors.out, 4);
     g.globalAlpha = 1;
   });
+  line(g, cx, top - 4, cx, bottom + 4, colors.ink, 3);
+  if (place != null) {
+    const x = X(place), state = placeCue(place).state;
+    g.fillStyle = state === 'on' ? colors.in : state === 'far' ? colors.out : colors.ink;
+    g.beginPath(); g.moveTo(x - 11, 0); g.lineTo(x + 11, 0); g.lineTo(x, 15); g.fill();
+    g.fillRect(x - 2, 10, 4, bottom - 10);
+  }
+  g.font = '16px ' + FONT;
+  g.fillStyle = colors.ink2;
+  g.textAlign = 'left'; g.fillText('zu früh', 2, h - 9);
+  g.textAlign = 'right'; g.fillText('zu spät', w - 2, h - 9);
+  g.textAlign = 'center'; g.fillStyle = colors.ink; g.fillText('Klick', cx, h - 9);
 }
 
 const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
@@ -1981,9 +2011,6 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
     noteHead(x, q.staff - base, colors.out, 1, hollow);
     if (q.sign) drawGlyph(g, SIGNS[q.sign], x - 1.35 * S, Y(q.staff - base), S, colors.out);
   }
-  // Gestrichelt: Hier liegen die Noten, wenn du sie nach deiner Lage anschlägst.
-  const px = nowX - run.viewPlace / 1000 * speed;
-  g.setLineDash([4, 5]); line(g, px, top, px, top + laneH, colors.in, 2); g.setLineDash([]);
   g.restore();
   if (keysW) drawSideKeys(g, W, keysW, top, laneH, now, p => Y(p - base), S / 2);
   return nowX;
@@ -2037,7 +2064,7 @@ function drawLane(now) {
 }
 
 // ---------- Klaviatur ----------
-const IVORY = '#e6ebe9', EBONY = '#16201e';
+const IVORY = '#e6ebe9', EBONY = '#16201e', NEXT_KEY = '#f2b632';
 // Startseite: waagerecht, marks ordnet jeder Taste der Übung ihren Namen zu.
 function drawKeys(id, { lo, hi }, marks) {
   const { g, w, h } = prep($(id));
@@ -2078,15 +2105,11 @@ function drawSideKeys(g, x, w, top, laneH, now, rowY, kh) {
     if (q.black !== black) continue;
     const kw = black ? w * 0.6 : w, hh = black ? kh * 0.62 : kh;
     g.beginPath(); g.rect(x, q.y - hh / 2, kw, hh);
-    g.fillStyle = black ? EBONY : IVORY; g.fill();
+    // Die nächste Taste ist ganz gefärbt.
+    g.fillStyle = q.midi === target(next) ? NEXT_KEY : black ? EBONY : IVORY; g.fill();
     const p = run.presses.get(q.midi), alpha = p ? 1 - (t - p.at) / 350 : 0;
     if (alpha > 0) { g.globalAlpha = alpha; g.fillStyle = colors[p.color || 'line2']; g.fill(); g.globalAlpha = 1; }
     g.strokeStyle = EBONY; g.lineWidth = 1; g.stroke();
-    if (q.midi !== target(next) && q.midi !== target(next + 1)) continue;
-    // Nächste Taste gefüllt, übernächste nur umrandet
-    g.beginPath(); g.roundRect(x + kw - 31, q.y - hh * 0.32, 26, hh * 0.64, hh * 0.32);
-    g.fillStyle = g.strokeStyle = black ? IVORY : EBONY;
-    if (q.midi === target(next)) g.fill(); else { g.globalAlpha = 0.6; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1; }
   }
   g.restore();
 }
@@ -2424,7 +2447,8 @@ function frame() {
       : stage.next > stage.bpm ? `Geschafft! Gleich ${stage.next} BPM` : stage.passed ? 'Höchsttempo gehalten' : `Noch einmal ${stage.bpm} BPM`);
     if (!run.lane) drawBars(p, now);
   }
-  if (run.lane) { drawLane(now); requestAnimationFrame(frame); return; }
+  if (run.mode === 'play') updateCue(now);
+  if (run.lane) { drawLane(now); drawMeter(); requestAnimationFrame(frame); return; }
   if (beat < BEATS && !run.session.hits.size) {
     setText('big', Math.max(1, beat + 1)); setText('bigLabel', 'Einzähler'); setText('best', '');
   } else if (p) {
