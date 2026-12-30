@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -344,9 +344,9 @@ test('Klaviatur zeigt alle Töne und holt andere Oktaven herein', () => {
 });
 
 test('Zusammenfassung der Aufgabe', () => {
-  const base = { n: 4, bpm: 80, bars: 8, ladder: false, inc: 5, exercise: null };
-  assert.deepEqual(describeTask({ ...base, exercise: buildExercise('scale', 'G', 'right') }),
-    ['Tonleiter G-Dur, rechte Hand, Sechzehntel, 80 BPM', '8 Takte, rund 24 Sekunden']);
+  const base = { n: 4, bpm: 80, bars: 8, ladder: false, inc: 5 };
+  assert.deepEqual(describeTask(base),
+    ['Sechzehntel, 80 BPM', '8 Takte, rund 24 Sekunden']);
   assert.deepEqual(describeTask({ ...base, bars: 0, ladder: true }), ['Sechzehntel, ab 80 BPM', '+5 je geschaffter Stufe, bis Stopp']);
   assert.deepEqual(describeTask({ ...base, bars: 0 }), ['Sechzehntel, 80 BPM', 'bis Stopp']);
   assert.match(describeTask({ ...base, bars: 16, bpm: 40 })[1], /rund 1,5 Minuten$/);
@@ -544,4 +544,13 @@ test('Lage zum Klick beim Spielen: Zustand und Rat', () => {
   assert.deepEqual(placeCue(-20), { state: 'near', text: 'Etwas vor dem Klick: spiel ein wenig später' });
   assert.deepEqual(placeCue(-50), { state: 'far', text: 'Deutlich vor dem Klick: spiel später' });
   assert.deepEqual(placeCue(40), { state: 'far', text: 'Deutlich hinter dem Klick: spiel früher' });
+});
+
+test('Lage zum Klick beim Spielen: letzte Anschläge ohne zusätzliche', () => {
+  const devs = (...a) => a.map(dev => ({ dev }));
+  assert.equal(cuePlace(devs(-50, -50, -50), 4), null);
+  assert.equal(cuePlace(devs(-50, -48, -52, -50), 4), -50);
+  assert.equal(cuePlace([...devs(-50, -50, -50), { dev: 90, extra: true }], 4), null);
+  assert.equal(cuePlace(devs(...Array(8).fill(-50), ...Array(8).fill(0)), 4), 0);
+  assert.equal(cuePlace(devs(...Array(8).fill(-50), ...Array(5).fill(0)), 1), 0);
 });
