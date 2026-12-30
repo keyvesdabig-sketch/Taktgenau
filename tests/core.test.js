@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeName, placeCue, cuePlace, LiveCompare, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -607,4 +607,44 @@ test('Wertung nach Klick: Korrektur zum Klick zählt, gleichmäßiges Abdriften 
   const away = live(make(), 48, k => k < 16 ? 0 : k < 32 ? -15 : k < 40 ? -22 : 0).p;
   assert.equal(away.best, 40); // acht Schläge knapp daneben: keine Treffer, aber auch kein Abbruch
   assert.equal(live(make(), 48, k => k < 32 ? 0 : -40).p.streak, 0);
+});
+
+const meta = (o = {}) => ({ t: 1000, n: 4, bpm: 100, bars: 8, click: 'all', ex: '', mode: 'training', ...o });
+const entry = (o = {}) => ({ ...meta(), acc: 20, mean: -15, sd: 12, rate: 0.8, tol: 20, missed: 0, extra: 0, ...o });
+
+test('Verlauf: Genauigkeit ist der typische Abstand zum Klick, nur brauchbare Runden zählen', () => {
+  const s = make({ bars: 8 }); play(s, 128, k => k % 2 ? 20 : -10); s.complete();
+  const e = historyEntry(s.stats(20), meta());
+  near(e.acc, 15); near(e.mean, 5); assert.equal(e.rate, 1);
+  assert.equal(historyEntry(null, meta()), null);
+  const short = make(); play(short, 40, () => 0);
+  assert.equal(historyEntry(short.stats(20), meta()), null); // endlos, unter vier Takten
+  const sparse = make({ bars: 8 }); play(sparse, 20, () => 0); sparse.complete();
+  assert.equal(historyEntry(sparse.stats(20), meta()), null);
+});
+
+test('Verlauf: nur ähnliche Runden sind vergleichbar', () => {
+  const list = [entry({ bpm: 96 }), entry({ bpm: 104 }), entry({ bpm: 110 }), entry({ n: 2 }), entry({ click: '3+1' }), entry({ ex: 'scale-G-right' })];
+  assert.deepEqual(comparable(list, entry()), list.slice(0, 2));
+});
+
+test('Verlauf: Zusammenführen ohne Doppelte, ungültige Einträge fallen weg', () => {
+  const a = [entry({ t: 3 }), entry({ t: 1 })], b = [entry({ t: 1 }), entry({ t: 2 }), null, {}, entry({ t: 4, bpm: 'x' }), entry({ t: 5, ex: 'boese-X-right' }), entry({ t: 6, click: 'constructor' }), entry({ t: 7, n: 9 })];
+  assert.deepEqual(mergeHistory(a, b).map(e => e.t), [1, 2, 3]);
+  assert.equal('fremd' in cleanEntry({ ...entry(), fremd: 1 }), false);
+  assert.equal(cleanEntry(entry({ ex: 'scale-G-right' })).ex, 'scale-G-right');
+});
+
+test('Verlauf: Vergleich mit den letzten fünf Runden', () => {
+  const before = [60, 60, 20, 20, 20, 20, 20].map(acc => entry({ acc }));
+  assert.match(trendText(entry({ acc: 14 }), before), /^Genauer als in den letzten 5 Runden dieser Art \(dort 20 ms\)\.$/);
+  assert.match(trendText(entry({ acc: 21 }), before), /^Etwa so genau wie/);
+  assert.match(trendText(entry({ acc: 30 }), before.slice(-1)), /^Ungenauer als in der vorigen Runde/);
+  assert.match(trendText(entry(), []), /^Erste gespeicherte Runde/);
+});
+
+test('Training: keine Meldung über die beste Serie', () => {
+  const s = make(), p = new Progress(s, 20, false), hints = [];
+  for (let k = 0; k < 64; k++) { p.hit(s.add(s.time(k) + (k === 10 ? 0.03 : 0))); hints.push(p.advance(s.time(k) + s.step * 0.5 + 0.051)); }
+  assert.equal(hints.includes('Neue beste Serie'), false);
 });

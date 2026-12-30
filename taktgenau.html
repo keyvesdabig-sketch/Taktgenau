@@ -189,6 +189,12 @@ canvas { display: block; width: 100%; }
 #benchNow { margin: 0 0 8px; }
 #benchNow > div { min-width: 170px; }
 #benchPlot { height: 230px; }
+#history .panel { margin-bottom: 14px; }
+#historyNote { font-size: 18px; margin: 10px 0; }
+#historyNote:empty { display: none; }
+#historyInfo { color: var(--ink2); font-size: 14px; margin-top: 10px; }
+#accChart, #placeChart { height: 220px; }
+#historyTable :is(th, td):nth-child(2) { text-align: left; padding-left: 16px; }
 #calDetails { margin-top: 24px; }
 #calDetails p { color: var(--ink2); font-size: 14px; margin-top: 10px; }
 
@@ -196,6 +202,8 @@ canvas { display: block; width: 100%; }
 #reviewTitle { color: var(--ink2); }
 #verdict { font-size: 28px; line-height: 1.25; max-width: 34em; margin: 4px 0; text-wrap: balance; }
 #suggestion { font-size: 18px; }
+#trend { color: var(--ink2); }
+#review:not(.gaming) .game { display: none; }
 .result { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px; margin: 14px 0; }
 .result b { display: block; font-size: 38px; line-height: 1.1; font-weight: 600; }
 .result b small { font-size: 19px; font-weight: 400; color: var(--ink2); }
@@ -251,6 +259,9 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
   #hud b { font-size: 28px; }
   #recordBox { width: 100%; }
   #stop { width: 100%; }
+  #historyTable, #historyTable th { font-size: 13px; }
+  #historyTable :is(th, td):nth-child(2) { padding-left: 6px; }
+  #historyTable :is(th, td):nth-child(6) { display: none; } /* Streuung steht im Bild darüber */
   #verdict { font-size: 22px; }
   .result { gap: 12px 24px; }
   .result b { font-size: 30px; }
@@ -271,6 +282,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <h1>Taktgenau</h1>
       <div id="device"><span id="lamp" aria-hidden="true"></span><span id="deviceName">Kein Keyboard</span></div>
       <button id="connect" type="button">Keyboard verbinden</button>
+      <button id="toHistory" type="button">Verlauf</button>
       <button id="toPrefs" type="button">Einstellungen</button>
     </div>
     <div class="sheet" id="task">
@@ -305,7 +317,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <label class="pick" id="lengthRow">Länge<select id="length"></select></label>
     </div>
     <div class="controls">
-      <label class="pick" id="modeRow">Modus<select id="mode"></select></label>
+      <label class="pick">Modus<select id="mode"></select></label>
       <label class="pick">Klick<select id="click"></select></label>
       <label class="check"><input id="sub" type="checkbox"> mit Unterteilung</label>
       <button id="start" class="primary main" type="button">Start</button>
@@ -352,7 +364,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
     <div class="panel">
       <h2>Klang</h2>
       <div class="field"><label class="name" for="volume">Klick</label><div><input id="volume" type="range" min="0" max="1" step="0.01" aria-label="Lautstärke des Klicks"></div></div>
-      <div class="field"><span class="name">Belohnung</span><div><label><input id="tones" type="checkbox"> Töne bei Punktejagd und Klavier</label></div></div>
+      <div class="field"><span class="name">Belohnung</span><div><label><input id="tones" type="checkbox"> Töne in der Punktejagd</label></div></div>
     </div>
     <div class="panel">
       <h2>Wertung</h2>
@@ -389,6 +401,53 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
     </div>
   </section>
 
+  <section id="history" hidden>
+    <div class="top">
+      <h1 id="historyTitle" tabindex="-1">Verlauf</h1>
+      <button id="historyDone" class="primary" type="button">Fertig</button>
+    </div>
+    <p id="historyNote" role="status"></p>
+    <div id="historyBody">
+      <div class="controls">
+        <label class="pick">Übung<select id="historyWhat"></select></label>
+        <label class="pick">Tempo<select id="historyTempo"></select></label>
+      </div>
+      <div class="result">
+        <div><b id="hAcc"></b><span id="hAccLabel"></span></div>
+        <div><b id="hChange"></b><span id="hChangeLabel"></span></div>
+        <div><b id="hCount"></b><span id="hDays"></span></div>
+      </div>
+      <div class="panel">
+        <h2>Genauigkeit</h2>
+        <canvas id="accChart" role="img" aria-label="Genauigkeit je Runde in Millisekunden"></canvas>
+        <div class="legend">
+          <span><svg><circle cx="6" cy="6" r="4" fill="var(--in)"/></svg>Training</span>
+          <span><svg><circle cx="6" cy="6" r="4" fill="none" stroke="var(--in)" stroke-width="2"/></svg>Spiel</span>
+          <span><svg><path d="M0 6H12" stroke="var(--ink)" stroke-width="2"/></svg>Mitte der letzten 5 Runden</span>
+          <span>Typischer Abstand zum Klick in ms. Je tiefer, desto genauer.</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Lage und Streuung</h2>
+        <canvas id="placeChart" role="img" aria-label="Lage zum Klick und Streuung je Runde in Millisekunden"></canvas>
+        <div class="legend">
+          <span><svg><circle cx="6" cy="6" r="4" fill="var(--in)"/></svg>mittlere Lage zum Klick (hohl: Spiel)</span>
+          <span><svg><path d="M6 0V12" stroke="var(--line2)" stroke-width="2"/></svg>Streuung: je kürzer, desto gleichmäßiger</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Letzte Runden</h2>
+        <table class="hits" id="historyTable"><thead><tr><th>Datum</th><th>Modus</th><th>BPM</th><th>Genauigkeit</th><th>Lage</th><th>Streuung</th><th>Treffer</th></tr></thead><tbody></tbody></table>
+        <p>Werte in ms, bei der Lage heißt Minus zu früh.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="historySave" type="button">Als Datei sichern</button>
+      <button id="historyLoad" type="button">Aus Datei laden</button>
+      <input id="historyFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p id="historyInfo">Der Verlauf liegt nur in diesem Browser. Wenn du die Browserdaten löschst, ist er weg, sichere ihn deshalb ab und zu als Datei.</p>
+  </section>
   <section id="cal" hidden>
     <h1 id="calTitle" tabindex="-1"></h1>
     <div id="calBig"></div>
@@ -462,6 +521,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       <span id="reviewTitle"></span>
       <h1 id="verdict" tabindex="-1"></h1>
       <p id="suggestion"></p>
+      <p id="trend"></p>
       <div class="panelHead"><span id="readout"></span></div>
       <canvas id="timeline" role="img" aria-label="Abweichung jedes Anschlags in Millisekunden"></canvas>
       <div class="legend">
@@ -475,15 +535,17 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
       </div>
     </div>
     <div class="result">
-      <div><b id="kStars" role="img"></b><span id="kStarsLabel"></span></div>
+      <div><b id="kAcc"></b><span>Genauigkeit, typischer Abstand zum Klick</span></div>
+      <div class="game"><b id="kStars" role="img"></b><span id="kStarsLabel"></span></div>
       <div id="ladderTile"><b id="kTop"></b><span id="kTopLabel"></span></div>
       <div id="scoreTile"><b id="kScore"></b><span id="kScoreLabel"></span></div>
       <div><b id="kRate"></b><span id="kRateLabel"></span></div>
       <div><b id="kPlace"></b><span id="kPlaceLabel"></span></div>
       <div id="driftTile"><b id="kDrift"></b><span id="kDriftLabel"></span></div>
-      <div><b id="kBest"></b><span>beste Serie</span></div>
+      <div class="game"><b id="kBest"></b><span>beste Serie</span></div>
       <div class="actions">
         <button id="toSetup" type="button">Übung ändern</button>
+        <button id="reviewHistory" type="button">Verlauf</button>
         <button id="again" type="button">Nochmal</button>
         <button id="nextTempo" class="primary" type="button"></button>
       </div>
@@ -692,6 +754,7 @@ class Session {
     const sd = stdev(devs), profile = gs => gs.map(g => g.length ? { mean: mean(g), sd: stdev(g), count: g.length } : null);
     return {
       count: devs.length, expected, tol, tolMin: Math.min(tol, this.tolerance(tolMs, end.k)), mean: mean(devs), sd,
+      acc: median(devs.map(Math.abs)), // Genauigkeit: typischer Abstand zum Klick
       missed: expected - devs.length, extra: this.extras.length, wrong: this.wrong.size,
       rate: good / expected, even: even / devs.length,
       // Gleichverteilte Anschläge ergäben 0,29 Rasterschritte Streuung.
@@ -821,8 +884,9 @@ function updateRecord(records, key, score) {
 // Live-Fortschritt: Serie, Takte und kurze Hinweise.
 const EVEN_BONUS = 25;
 class Progress {
-  constructor(session, tolMs) {
-    this.s = session; this.tolMs = tolMs;
+  // game: false lässt Hinweise auf Serien weg
+  constructor(session, tolMs, game = true) {
+    this.s = session; this.tolMs = tolMs; this.game = game;
     this.barSteps = BEATS * session.n;
     this.streak = 0; this.best = 0; this.score = 0;
     this.toBeat = 0;       // beste Serie vor der laufenden
@@ -887,7 +951,7 @@ class Progress {
   }
 
   hint(bar, before) {
-    if (this.record) return 'Neue beste Serie';
+    if (this.record && this.game) return 'Neue beste Serie';
     if (this.cleanRun > 1) return `${this.cleanRun} saubere Takte in Folge`;
     if (bar.clean) return 'Sauberer Takt';
     if (before?.played && bar.fraction - before.fraction >= 0.2) return 'Besser als der Takt davor';
@@ -988,6 +1052,42 @@ class Calibration {
       this.phase = 'check';
     } else if (full) this.phase = 'error';
   }
+}
+
+// ---------- Verlauf ----------
+// Vergleichbar sind Runden mit gleichem Notenwert, gleicher Übung, gleicher Klickart und ähnlichem Tempo.
+const tempoBand = bpm => Math.round(bpm / 10) * 10;
+const historyGroup = e => [e.n, e.ex, e.click].join('|');
+const comparable = (list, e) => list.filter(x => historyGroup(x) === historyGroup(e) && tempoBand(x.bpm) === tempoBand(e.bpm));
+
+// Eintrag für eine Runde oder null, wenn sie nichts über die Genauigkeit aussagt. meta: { t, n, bpm, bars, click, ex, mode }
+function historyEntry(st, meta) {
+  if (!st || st.unreliable || st.expected < 4 * BEATS * meta.n || st.count < st.expected / 2) return null;
+  const round = v => Math.round(v * 10) / 10;
+  return { ...meta, acc: round(st.acc), mean: round(st.mean), sd: round(st.sd), rate: Math.round(st.rate * 1000) / 1000, tol: st.tol, missed: st.missed, extra: st.extra };
+}
+
+// Übernimmt nur bekannte Felder mit gültigen Werten, weil gesicherte Dateien verändert sein können.
+function cleanEntry(e) {
+  const nums = ['t', 'n', 'bpm', 'bars', 'acc', 'mean', 'sd', 'rate', 'tol', 'missed', 'extra'];
+  if (!e || !nums.every(f => Number.isFinite(e[f])) || !UNITS.some(u => u.n === e.n) || !(e.t > 0) || e.bpm < 30 || e.bpm > 240 || e.acc < 0 || e.sd < 0) return null;
+  const [type, key, hand] = String(e.ex ?? '').split('-');
+  if (e.ex !== '' && !(Object.hasOwn(EXERCISES, type) && Object.hasOwn(KEYS, key) && ['left', 'right'].includes(hand) && e.ex === [type, key, hand].join('-'))) return null;
+  if (!['all', 'backbeat'].includes(e.click) && !Object.hasOwn(GAPS, e.click)) return null;
+  return { ...Object.fromEntries(nums.map(f => [f, e[f]])), ex: e.ex, click: e.click, mode: ['punkte', 'serie'].includes(e.mode) ? e.mode : 'training' };
+}
+// Führt zwei Verläufe zusammen. Dieselbe Runde, erkennbar am Zeitpunkt, zählt einmal.
+function mergeHistory(a, b) {
+  const all = new Map([...a, ...b].map(cleanEntry).filter(Boolean).map(e => [e.t, e]));
+  return [...all.values()].sort((x, y) => x.t - y.t);
+}
+
+// Vergleich mit den letzten fünf ähnlichen Runden
+function trendText(e, before) {
+  if (!before.length) return 'Erste gespeicherte Runde dieser Art. Ab der nächsten siehst du hier den Vergleich.';
+  const last = before.slice(-5), ref = median(last.map(x => x.acc)), diff = ref - e.acc;
+  const than = last.length === 1 ? 'in der vorigen Runde' : `in den letzten ${last.length} Runden`;
+  return `${Math.abs(diff) <= Math.max(2, ref * 0.1) ? 'Etwa so genau wie' : diff > 0 ? 'Genauer als' : 'Ungenauer als'} ${than} dieser Art (dort ${Math.round(ref)} ms).`;
 }
 
 // ---------- Messung per Mikrofon ----------
@@ -1150,6 +1250,11 @@ const $ = id => document.getElementById(id);
 const settings = { n: 4, bpm: 80, tol: 20, volume: 0.7, sub: false, click: 'all', gap: '3+1', source: 'midi', sens: 0.5, input: 'all', instrument: '', mode: '', bars: 8, ladder: false, inc: 5, exercise: '', key: 'C', hand: 'right', tones: true, records: {}, offsets: {} };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('taktgenau') || '{}')); } catch {}
 const save = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
+// Verlauf der Runden, getrennt von den Einstellungen gespeichert
+const HISTORY_KEY = 'taktgenau-verlauf';
+let rounds = [];
+try { rounds = mergeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'), []); } catch {}
+const saveHistory = () => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rounds)); return true; } catch { return false; } };
 const say = text => { $('message').textContent = $('prefsMessage').textContent = text; };
 
 // near: wohin das Mikrofon beim Kalibrieren gehört
@@ -1236,7 +1341,7 @@ function reward(kind) {
 // ---------- Ablauf ----------
 let run = null;      // laufende Übung
 let shown = null;    // ausgewertete Session
-let bestShown = 0, scoreShown = null, autoStopAt = 0;
+let trendShown = '', shownGame = false, bestShown = 0, scoreShown = null, autoStopAt = 0;
 let starting = false, wakeLock = null, skipCal = false;
 let shownLadder = null, topShown = null;
 let home = 'setup';  // wohin Kalibrierung und Prüfrunde zurückführen
@@ -1244,7 +1349,7 @@ let home = 'setup';  // wohin Kalibrierung und Prüfrunde zurückführen
 function show(view) {
   document.body.dataset.view = view;
   stopPlayback();
-  for (const id of ['setup', 'prefs', 'play', 'cal', 'check', 'bench', 'review']) $(id).hidden = id !== view;
+  for (const id of ['setup', 'prefs', 'play', 'cal', 'check', 'bench', 'history', 'review']) $(id).hidden = id !== view;
   if (view === 'setup') renderTask();
   scrollTo(0, 0);
 }
@@ -1265,7 +1370,7 @@ async function start(mode) {
     }
     await prepareAudio();
     if (settings.source === 'sound') await openEar();
-    const cal = mode === 'cal', check = mode === 'check', plain = mode === 'play';
+    const cal = mode === 'cal', check = mode === 'check', plain = mode === 'play', game = plain && settings.mode === 'punkte';
     const bpm = cal ? CAL_BPM : check ? CHECK_BPM : settings.bpm, n = plain ? settings.n : 1, beat = 60 / bpm;
     const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
     master = ctx.createGain();
@@ -1273,9 +1378,9 @@ async function start(mode) {
     master.connect(ctx.destination);
     const t0 = ctx.currentTime + 0.25;
     const session = new Session({ bpm, n, start: t0 + BEATS * beat, offsetMs: cal ? 0 : getOffset(), bars, pattern: exercise?.notes, click: plain ? clickKind() : 'all' });
-    run = { mode, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && canSub(),
+    run = { mode, game, session, nextBeat: 0, viewBeat: beat, hint: '', sub: plain && settings.sub && canSub(),
       cal: cal ? new Calibration(session) : null, ladder: plain && settings.ladder ? new Ladder(session, settings.tol, settings.inc) : null,
-      recent: [], progress: cal ? null : new Progress(session, settings.tol) };
+      recent: [], progress: cal ? null : new Progress(session, settings.tol, game) };
     run.timer = setInterval(tick, 25);
     tick();
     say('');
@@ -1285,7 +1390,7 @@ async function start(mode) {
     $('playTitle').textContent = run.title;
     $('hint').textContent = cal ? source().cal
       : check ? CHECK_HINT : hasInput ? source().hint : 'Kein MIDI-Eingang, nur Metronom';
-    run.lane = !!exercise || plain && settings.mode === 'punkte';
+    run.lane = plain; // Kalibrierung und Prüfrunde zeigen Zahlen statt Noten
     $('ladderBox').hidden = !run.ladder;
     run.countIn = []; // Mikrofon: Schläge im Einzähler
     run.exercise = exercise;
@@ -1293,8 +1398,9 @@ async function start(mode) {
     run.presses = new Map(); // gezeigte Taste -> { at, color }
     run.marks = new Map(); // Raster -> { at, factor } für Aufleuchten und Farbe
     run.levelAt = -Infinity;
-    run.record = run.lane && bars ? settings.records[currentKey()] || 0 : 0;
-    $('hud').hidden = $('laneBox').hidden = !run.lane;
+    run.record = game && bars ? settings.records[currentKey()] || 0 : 0;
+    $('laneBox').hidden = !run.lane;
+    $('hud').hidden = !game;
     $('streakBox').hidden = run.lane;
     $('cue').hidden = !plain;
     setCue('', '');
@@ -1331,7 +1437,7 @@ function tick() {
   const s = run.session, heard = toAudio(performance.now());
   // Vor dem Einplanen der Klicks, damit das neue Tempo rechtzeitig feststeht.
   const decided = run.ladder?.advance(heard);
-  if (decided?.passed && decided.next > decided.bpm && run.lane) reward('record');
+  if (decided?.passed && decided.next > decided.bpm && run.game) reward('record');
   for (;;) {
     const b = run.nextBeat, k = (b - BEATS) * s.n, t = s.time(k);
     if (t > ctx.currentTime + 0.3) break;
@@ -1351,7 +1457,7 @@ function tick() {
 
 function stop() {
   if (!run) return;
-  const { mode, session, timer, progress, lane, completed, cal, ladder } = run;
+  const { mode, game, session, timer, progress, completed, cal, ladder, exercise } = run;
   clearInterval(timer);
   master.disconnect();
   run = null;
@@ -1369,12 +1475,119 @@ function stop() {
   shown = session;
   bestShown = progress.best;
   shownLadder = ladder;
-  topShown = ladder?.top ? { top: ladder.top, ...updateRecord(settings.records, ladderKey(), ladder.top) } : null;
-  scoreShown = lane ? { score: progress.score, ...(completed ? updateRecord(settings.records, currentKey(), progress.score) : {}) } : null;
+  shownGame = game;
+  topShown = ladder?.top ? { top: ladder.top, ...(game ? updateRecord(settings.records, ladderKey(), ladder.top) : {}) } : null;
+  const entry = ladder || session.bars && !completed ? null : historyEntry(session.stats(settings.tol),
+    { t: Date.now(), n: session.n, bpm: session.bpm, bars: session.bars, click: session.click, ex: exercise?.id ?? '', mode: settings.mode });
+  trendShown = entry ? trendText(entry, comparable(rounds, entry)) : '';
+  if (entry) { rounds.push(entry); if (!saveHistory()) trendShown += ' Der Verlauf ließ sich nicht speichern, der Browser hat keinen Platz oder erlaubt es nicht.'; }
+  scoreShown = game ? { score: progress.score, ...(completed ? updateRecord(settings.records, currentKey(), progress.score) : {}) } : null;
   save();
   show('review');
   renderReview();
   $('verdict').focus();
+}
+
+// ---------- Verlauf ----------
+const HISTORY_ROWS = 20;
+const MODE_NAMES = { training: 'Training', punkte: 'Punktejagd', serie: 'Treffer in Folge' }; // den letzten gibt es nur noch in alten Runden
+let historyPick = { group: '', band: 0 }, historyBack = 'setup';
+const groupTitle = e => [unitName(e.n), e.ex && buildExercise(...e.ex.split('-')).title, clickName(e.click)].filter(Boolean).join(', ');
+function openHistory(back) {
+  historyBack = back;
+  const last = rounds.at(-1);
+  if (last) historyPick = { group: historyGroup(last), band: tempoBand(last.bpm) };
+  $('historyNote').textContent = '';
+  show('history');
+  renderHistory();
+  $('historyTitle').focus();
+}
+function renderHistory() {
+  $('historyBody').hidden = $('historySave').hidden = !rounds.length;
+  if (!rounds.length) { $('historyNote').textContent ||= 'Noch ist keine Runde gespeichert. Jede zu Ende gespielte Runde mit festem Tempo erscheint hier, endlose ab vier Takten.'; return; }
+  const groups = new Map(rounds.map(e => [historyGroup(e), e]));
+  if (!groups.has(historyPick.group)) historyPick.group = historyGroup(rounds.at(-1));
+  const inGroup = rounds.filter(e => historyGroup(e) === historyPick.group), bands = [...new Set(inGroup.map(e => tempoBand(e.bpm)))].sort((a, b) => a - b);
+  if (!bands.includes(historyPick.band)) historyPick.band = tempoBand(inGroup.at(-1).bpm);
+  $('historyWhat').replaceChildren(...[...groups].map(([key, e]) => new Option(groupTitle(e), key)));
+  $('historyWhat').value = historyPick.group;
+  $('historyTempo').replaceChildren(...bands.map(b => new Option(`um ${b} BPM`, b)));
+  $('historyTempo').value = historyPick.band;
+
+  const list = historyList(), now = median(list.slice(-5).map(e => e.acc)), first = list.length >= 10 ? median(list.slice(0, 5).map(e => e.acc)) : null;
+  setKpi('hAcc', Math.round(now), 'ms');
+  $('hAccLabel').textContent = list.length > 1 ? `Genauigkeit, letzte ${Math.min(5, list.length)} Runden` : 'Genauigkeit';
+  const change = first === null ? 0 : Math.round(first) - Math.round(now);
+  if (first === null) setKpi('hChange', '–'); else setKpi('hChange', Math.abs(change), 'ms');
+  $('hChangeLabel').textContent = first === null ? 'Veränderung, ab 10 Runden' : change > 0 ? 'genauer als in den ersten 5 Runden' : change < 0 ? 'ungenauer als in den ersten 5 Runden' : 'Veränderung seit den ersten 5 Runden';
+  const days = new Set(list.map(e => dayOf(e.t))).size;
+  setKpi('hCount', list.length, list.length === 1 ? 'Runde' : 'Runden');
+  $('hDays').textContent = `an ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
+  $('historyTable').tBodies[0].replaceChildren(...list.slice(-HISTORY_ROWS).reverse().map(e => {
+    const tr = document.createElement('tr'), when = new Date(e.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    tr.append(...[when, MODE_NAMES[e.mode], e.bpm, Math.round(e.acc), Math.round(e.mean) || 0, '± ' + Math.round(e.sd), Math.round(e.rate * 100) + ' %'].map(v => { const td = document.createElement('td'); td.textContent = v; return td; }));
+    return tr;
+  }));
+  drawHistory();
+}
+const historyList = () => rounds.filter(e => historyGroup(e) === historyPick.group && tempoBand(e.bpm) === historyPick.band);
+const dayOf = t => new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+
+// Beide Bilder teilen sich die Einteilung: eine Spalte je Runde, ein Strich je neuem Tag.
+function drawHistory() {
+  const list = historyList(), left = 48;
+  const columns = (g, w, h) => {
+    const step = Math.min(44, (w - left - 8) / list.length), X = i => left + 8 + (i + 0.5) * step;
+    let label = -Infinity;
+    g.textAlign = 'left';
+    list.forEach((e, i) => {
+      if (i && dayOf(e.t) === dayOf(list[i - 1].t)) return;
+      const x = X(i) - step / 2;
+      line(g, x, 10, x, h - 22, colors.line2);
+      if (x < label + 52 || x > w - 40) return;
+      g.fillStyle = colors.ink2; g.fillText(dayOf(e.t), x + 3, h - 9);
+      label = x;
+    });
+    return { X, r: Math.max(2, Math.min(5, step * 0.35)) };
+  };
+  const dot = (g, e, x, y, r) => { // Training gefüllt, Spiel hohl
+    g.beginPath(); g.arc(x, y, r, 0, 7);
+    g.fillStyle = e.mode === 'training' ? colors.in : colors.surface; g.fill();
+    g.strokeStyle = colors.in; g.lineWidth = Math.min(2, r * 0.6); g.stroke();
+  };
+  {
+    const { g, w, h } = prep($('accChart')), max = Math.max(20, ...list.map(e => e.acc)) * 1.1, Y = v => h - 22 - v / max * (h - 32);
+    g.textAlign = 'right';
+    for (let v = 0, st = niceStep(max); v <= max; v += st) { line(g, left, Y(v), w, Y(v), v ? colors.line : colors.line2); g.fillStyle = colors.ink2; g.fillText(v, left - 8, Y(v)); }
+    const { X, r } = columns(g, w, h);
+    if (list.length > 1) {
+      g.beginPath(); list.forEach((e, i) => g.lineTo(X(i), Y(median(list.slice(Math.max(0, i - 4), i + 1).map(x => x.acc)))));
+      g.strokeStyle = colors.ink; g.lineWidth = 2; g.stroke();
+    }
+    list.forEach((e, i) => dot(g, e, X(i), Y(e.acc), r));
+  }
+  const { g, w, h } = prep($('placeChart')), y = yAxis(g, w, left, 10, h - 22, Math.max(20, ...list.map(e => Math.abs(e.mean) + e.sd)) * 1.1), { X, r } = columns(g, w, h);
+  list.forEach((e, i) => { line(g, X(i), y(e.mean - e.sd), X(i), y(e.mean + e.sd), colors.line2, 2); dot(g, e, X(i), y(e.mean), r); });
+}
+
+function saveHistoryFile() {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'taktgenau', rounds })], { type: 'application/json' }));
+  a.href = url; a.download = `taktgenau-verlauf-${new Date().toLocaleDateString('sv-SE')}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function loadHistoryFile(file) {
+  let text;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data?.app !== 'taktgenau' || !Array.isArray(data.rounds)) throw 0;
+    const before = rounds.length;
+    rounds = mergeHistory(rounds, data.rounds);
+    const added = rounds.length - before;
+    text = !added ? 'Alle Runden aus der Datei waren schon da.' : added === 1 ? 'Eine Runde ist dazugekommen.' : `${added} Runden sind dazugekommen.`;
+    if (!saveHistory()) text += ' Sie ließen sich aber nicht dauerhaft speichern.';
+  } catch { text = 'Die Datei enthält keinen Verlauf von Taktgenau. Es hat sich nichts geändert.'; }
+  $('historyNote').textContent = text;
+  renderHistory();
 }
 
 // ---------- Kalibrierung ----------
@@ -1963,13 +2176,14 @@ const nextTarget = now => {
 };
 
 function onResult(r, result) {
-  const at = performance.now();
+  const at = performance.now(), factor = run.game ? result.factor : 1; // im Training gibt es nur getroffen oder daneben
   run.result = { ...result, at };
-  if (!r.extra) run.marks.set(r.k, { at, factor: result.factor, ok: result.hit, perfect: result.label === 'Perfekt' });
+  if (!r.extra) run.marks.set(r.k, { at, factor, ok: result.hit });
   const press = run.presses.get(run.lastPress);
-  if (press) press.color ??= result.hit ? 'l' + result.factor : 'line2';
-  setLevel(result.factor);
-  if (result.up) { run.levelAt = at; reward(result.factor); }
+  if (press) press.color ??= result.hit ? 'l' + factor : 'line2';
+  if (!run.game) return;
+  setLevel(factor);
+  if (result.up) { run.levelAt = at; reward(factor); }
   if (run.record && !run.recordBeaten && run.progress.score > run.record) {
     run.recordBeaten = true;
     reward('record');
@@ -2218,7 +2432,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
 function drawLane(now) {
   const { g, w, h } = prep($('lane'));
   const s = run.session, p = run.progress, t = performance.now();
-  const factor = factorFor(p.streak), level = colors['l' + factor];
+  const factor = run.game ? factorFor(p.streak) : 1, level = colors['l' + factor];
   // Drei Schläge sichtbar, aber nie so schnell oder langsam, dass es unlesbar wird.
   // Ein Tempowechsel verschiebt den Maßstab weich.
   run.viewBeat += (60 / s.seg(s.indexAt(now)).bpm - run.viewBeat) * 0.04;
@@ -2239,7 +2453,7 @@ function drawLane(now) {
   if (beatNo < BEATS && !s.hits.size) {
     g.font = `600 ${s.pattern ? 48 : 64}px ${FONT}`;
     g.fillText(Math.max(1, beatNo + 1), nowX, top - (s.pattern ? 32 : 42));
-  } else if (res) {
+  } else if (res && (run.game || !res.hit)) {
     g.globalAlpha = Math.max(0, Math.min(1, 2 - (t - res.at) / 500));
     g.font = `600 ${res.label === 'Perfekt' ? 38 : 30}px ${FONT}`;
     g.fillText(res.label, nowX, top - 32);
@@ -2248,6 +2462,7 @@ function drawLane(now) {
 
   const barNo = Math.max(1, Math.min(s.bars || Infinity, Math.floor(s.indexAt(now) / s.n / BEATS) + 1));
   setText('playTitle', `${run.title}, Takt ${barNo}${s.bars ? ` von ${s.bars}` : ''}`);
+  if (!run.game) return;
   setText('hudStreak', p.streak);
   setText('hudFactor', '×' + factor);
   setText('hudScore', fmtNum(p.score));
@@ -2564,6 +2779,9 @@ function renderReview() {
   $('kPlaceLabel').textContent = placeName(st.mean);
   $('kRateLabel').textContent = `Treffer${shown.pattern ? ' mit richtigem Ton' : ''} (± ${Math.round(st.tol)}${Math.round(st.tolMin) < Math.round(st.tol) ? ` bis ${Math.round(st.tolMin)}` : ''} ms)`;
   $('kBest').textContent = bestShown;
+  $('review').classList.toggle('gaming', shownGame);
+  setKpi('kAcc', Math.round(st.acc), 'ms');
+  $('trend').textContent = trendShown;
   renderDrift(shown.drift());
   const stars = st.expected < 16 ? 0 : starsFor(st.rate);
   $('kStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
@@ -2604,7 +2822,7 @@ function drawReview(st) {
 
 function renderLadder() {
   setKpi('kTop', topShown?.top ?? '–', topShown ? 'BPM' : '');
-  $('kTopLabel').textContent = !topShown ? 'noch keine Stufe geschafft' : topShown.isNew ? 'geschafft, neuer Rekord' : `geschafft, Rekord ${topShown.previous} BPM`;
+  $('kTopLabel').textContent = !topShown ? 'noch keine Stufe geschafft' : !shownGame ? 'höchstes geschafftes Tempo' : topShown.isNew ? 'geschafft, neuer Rekord' : `geschafft, Rekord ${topShown.previous} BPM`;
   const rows = shownLadder.byTempo().map(({ bpm, rate, tries, passed }) => {
     const row = document.createElement('div'), name = document.createElement('span'), bar = document.createElement('span'), fill = document.createElement('i'), text = document.createElement('span');
     name.textContent = bpm + ' BPM';
@@ -2733,6 +2951,14 @@ $('offset').onchange = e => setOffset(Math.max(-500, Math.min(500, Math.round(+e
 $('input').onchange = e => { settings.input = e.target.value; save(); showDevice(''); showOffset(); };
 $('connect').onclick = $('connect2').onclick = connectMidi;
 $('toPrefs').onclick = () => { say(''); show('prefs'); $('prefsTitle').focus(); };
+$('toHistory').onclick = () => { say(''); openHistory('setup'); };
+$('reviewHistory').onclick = () => openHistory('review');
+$('historyDone').onclick = () => { show(historyBack); redraw(); $(historyBack === 'review' ? 'verdict' : 'start').focus(); };
+$('historyWhat').onchange = e => { historyPick.group = e.target.value; renderHistory(); };
+$('historyTempo').onchange = e => { historyPick.band = +e.target.value; renderHistory(); };
+$('historySave').onclick = saveHistoryFile;
+$('historyLoad').onclick = () => $('historyFile').click();
+$('historyFile').onchange = e => { const [file] = e.target.files; e.target.value = ''; if (file) loadHistoryFile(file); };
 $('prefsDone').onclick = () => { say(''); show('setup'); $('start').focus(); };
 $('start').onclick = $('again').onclick = () => start('play');
 $('nextTempo').onclick = () => { setBpm(nextBpm); start('play'); };
@@ -2742,11 +2968,14 @@ for (const [id, ex] of Object.entries(EXERCISES)) $('exercise').append(new Optio
 for (const key of Object.keys(KEYS)) $('key').append(new Option(key + '-Dur', key));
 // Werte früherer Fassungen: Klavier war ein Modus, davor galt jede gewählte Übung als Klavier.
 if (!['rhythmus', 'klavier'].includes(settings.instrument)) settings.instrument = settings.mode === 'klavier' || !settings.mode && settings.exercise ? 'klavier' : 'rhythmus';
-if (!['serie', 'punkte'].includes(settings.mode)) settings.mode = ['laufzeile', 'klavier'].includes(settings.mode) || settings.view === 'takt' ? 'punkte' : 'serie';
+// Seit es das Training gibt, ist es für alle der Ausgangspunkt, auch wenn vorher ein Spielmodus gewählt war.
+if (!settings.hasTraining) settings.mode = 'training';
+else if (settings.mode !== 'training') settings.mode = 'punkte'; // auch für das entfallene „Treffer in Folge“
+settings.hasTraining = true;
 delete settings.view;
 if (!EXERCISES[settings.exercise]) settings.exercise = Object.keys(EXERCISES)[0];
 segment('instrument', [['rhythmus', 'Nur Rhythmus'], ['klavier', 'Klavier']], settings.instrument, v => { settings.instrument = v; });
-choose('mode', [['serie', 'Treffer in Folge'], ['punkte', 'Punktejagd']], settings.mode, v => { settings.mode = v; });
+choose('mode', [['training', 'Training'], ['punkte', 'Spiel: Punktejagd']], settings.mode, v => { settings.mode = v; });
 choose('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bars, v => { settings.bars = v; });
 choose('click', [['all', 'jeder Schlag'], ['backbeat', '2 und 4'], ...Object.entries(GAPS)], clickKind(), v => {
   if (GAPS[v]) { settings.click = 'gap'; settings.gap = v; } else settings.click = v;
@@ -2771,7 +3000,6 @@ function showSetup() {
   for (const id of ['exercise', 'key', 'hand']) $(id).value = settings[id];
   $('lengthRow').hidden = settings.ladder;
   $('pianoRow').hidden = settings.instrument !== 'klavier';
-  $('modeRow').hidden = settings.instrument === 'klavier'; // Klavier hat immer die Notenzeile
   $('pianoNote').hidden = settings.source === 'midi';
   renderTask();
 }
@@ -2799,7 +3027,7 @@ addEventListener('keydown', e => {
   }
   if (e.code !== 'Space' || e.repeat || e.target.closest?.('input, select, button')) return;
   e.preventDefault();
-  if (['prefs', 'cal', 'check', 'bench'].includes(document.body.dataset.view)) return;
+  if (['prefs', 'cal', 'check', 'bench', 'history'].includes(document.body.dataset.view)) return;
   // Wer kurz nach dem automatischen Rundenende stoppen will, soll keine neue Runde auslösen.
   if (!run && performance.now() - autoStopAt < 1200) return;
   run ? stop() : start('play');
@@ -2829,6 +3057,7 @@ function redraw() {
   renderTask();
   if (!$('check').hidden) drawWave();
   if (!$('bench').hidden) drawBench();
+  if (!$('history').hidden && rounds.length) drawHistory();
   if (!$('review').hidden) drawReview(shown.stats(settings.tol));
 }
 readColors();

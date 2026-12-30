@@ -23,18 +23,19 @@ Geplantes steht in `ROADMAP.md`.
 - Ersatz ohne Mikrofon: zum Klick spielen, endet, sobald der Wert genau genug ist, mit Gegentest
 - Prüfrunde: 8 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild und Anhören
 - Live-Vergleich von MIDI und Audio (Einstellungen, Kalibrierung): zeigt je Schlag die Abweichung vom Klick laut MIDI und laut Aufnahme, dazu Unterschied, Verlauf und Mittelwerte; gedacht für ein Drum-Pad
-- Ansichten: Startseite, Spielen, Auswertung, Einstellungen, dazu Kalibrierung, Prüfrunde und Live-Vergleich
+- Ansichten: Startseite, Spielen, Auswertung, Verlauf, Einstellungen, dazu Kalibrierung, Prüfrunde und Live-Vergleich
 - Startseite nur mit dem, was sich von Runde zu Runde ändert: Instrument (Nur Rhythmus, Klavier mit Übung, Tonart und Hand), Notenwert, Tempo, Tempoänderung, Länge, Modus, Klickart mit Unterteilung
 - Einstellungen auf eigener Seite: Keyboard (Eingang, Kalibrierung, Prüfrunde, Versatz von Hand), Klang, Wertung
-- Zwei Modi: „Treffer in Folge“ (früher „Serie“; Treffer in Folge, Skala, Taktfelder) und „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
-- Laufzeile mit Wertung je Anschlag, Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um den Klick. Unter dem Blatt steht der Fortschritt der Runde je Takt.
+- Zwei Modi: „Training“ (Standard, auch für bestehende Nutzer): laufende Noten, Lageskala und Genauigkeit, ohne Punkte, Faktor, Sterne, Rekorde und Belohnungstöne. Dazu das Spiel „Punktejagd“ (früher „Laufzeile“; Ziele fahren von rechts auf eine Jetzt-Linie zu; ersetzt die vierzeilige Taktansicht aus dem ersten Commit)
+- Laufzeile mit Wertung je Anschlag, in der Punktejagd mit Punkten, Faktor ×1 bis ×4, Rekord, Farbwechsel und abschaltbaren Belohnungstönen; ohne Klavier laufen Noten auf einer Linie, dahinter blass die Toleranz um den Klick. Unter dem Blatt steht der Fortschritt der Runde je Takt.
 - Runden mit 8 oder 16 Takten oder endlos
 - Tempo-Leiter (auf der Startseite „Tempoänderung: steigend“, ab Werk aus): läuft bis Stopp, Tempo steigt nach geschafften Stufen um 2, 5 oder 10 BPM, Rekord ist das höchste geschaffte Tempo
 - Klaviermodus mit vorgegebenen Tönen: Fünftonlage, Tonleiter, Dreiklang, Hanon Nr. 1, jeweils in C-, G-, D-, A-, E- und F-Dur, rechte oder linke Hand, mit Fingersatz und Profil pro Finger
 - Aufgabe auf der Startseite als großes Notenbild im Blatt: Umschalter „Nur Rhythmus / Klavier“, bei Klavier daneben Übung, Tonart und Hand, erster Takt (Hanon: zwei Takte) mit Schlüssel, Vorzeichen und Fingersatz, Klaviatur mit den Tasten der Übung; ohne Klavier der Rhythmus auf einer Linie
 - Einheiten als Noten statt als Zahlen
 - Laufzeile im Klaviermodus als laufende Notenzeile mit Schlüssel, Vorzeichen, Balken und Fingersatz; rechts eine senkrechte Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen (unter 700 px Breite ausgeblendet) Die nächste Taste ist ganz gelb gefärbt.
-- Auswertung mit Sternen, Fazit, Trefferquote, bester Serie, Zeitachse, Profil pro Position und Tempovorschlag
+- Auswertung mit Fazit, Genauigkeit, Vergleich mit den letzten Runden, Trefferquote, Zeitachse, Profil pro Position und Tempovorschlag; in der Punktejagd zusätzlich Sterne, Punkte und beste Serie
+- Verlauf auf eigener Seite: Genauigkeit, Lage und Streuung je Runde, Auswahl nach Übung und Tempo, Tabelle der letzten 20 Runden mit Modus (in den Bildern: Training gefüllt, Spiel hohl), Sichern und Laden als Datei
 
 ## Entscheidungen
 
@@ -43,6 +44,11 @@ Geplantes steht in `ROADMAP.md`.
 - Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
 - Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
+- Messung und Belohnung sind getrennt: Gemessen wird immer, Punkte gibt es nur in der Punktejagd. Im Training zeigt die Laufzeile nur getroffen oder daneben und benennt nur Fehler. Treffer zählen überall gleich, nach Abstand zum Klick.
+- „Treffer in Folge“ ist entfallen (30.12.2026): Die Punktejagd zeigt die Serie schon und dazu die Noten. Alte Runden behalten den Namen im Verlauf, wer den Modus eingestellt hatte, landet in der Punktejagd.
+- Genauigkeit = Median des Abstands zum Klick ohne Vorzeichen. Sie hängt nicht von der Toleranz ab und ist deshalb das Maß für den Fortschritt.
+- Verlauf: gespeichert werden Runden aus allen Modi mit festem Tempo, wenn sie zu Ende gespielt sind, endlose ab 4 Takten, jeweils nur, wenn mindestens die Hälfte der Noten gespielt wurde. Steigendes Tempo zählt nicht, weil es kein einzelnes Tempo hat. Vergleichbar sind gleicher Notenwert, gleiche Übung, gleiche Klickart und Tempo auf 10 BPM gerundet. Verglichen wird mit dem Median der letzten 5 Runden; unter 10 % oder 2 ms Unterschied heißt es „etwa so genau“.
+- Der Verlauf liegt getrennt von den Einstellungen im Browser („taktgenau-verlauf“). Beim Laden einer Datei kommt nur dazu, was fehlt; ungültige Einträge fallen weg.
 - Abweichungen in ms, negativ heißt zu früh.
 - Jeder Anschlag gehört zum nächsten Rasterpunkt. Fast gleichzeitige Töne zählen als ein Anschlag.
 - Gewertet wird vom ersten bis zum letzten Anschlag, Pausen am Rand zählen nicht. Ausnahme: Eine zu Ende gespielte Runde wird ganz gewertet.
@@ -66,7 +72,7 @@ Geplantes steht in `ROADMAP.md`.
 - Rückmeldung in der Notenzeile über die Notenköpfe: Treffer in der Stufenfarbe; daneben gegangene Anschläge orange an der wirklich gespielten Stelle und Tonhöhe, die Vorgabe wird blass; ausgelassen blass; zusätzlich orange und hohl.
 - Anschläge aus anderen Oktaven erscheinen auf der gezeigten Klaviatur in der Oktave der Übung.
 - Das Fingerprofil setzt voraus, dass der angezeigte Fingersatz gespielt wird. MIDI überträgt keine Finger.
-- Instrument, Tempoänderung, Länge und Modus sind getrennte Fragen. Die Länge entfällt bei steigendem Tempo, der Modus bei Klavier, weil es dort immer die Notenzeile gibt. Alte gespeicherte Werte werden beim ersten Laden übernommen. Übung, Tonart und Hand bleiben gemerkt, wenn „Nur Rhythmus“ gewählt ist.
+- Instrument, Tempoänderung, Länge und Modus sind getrennte Fragen. Die Länge entfällt bei steigendem Tempo, der Modus gilt für beide Instrumente. Alte gespeicherte Werte werden beim ersten Laden übernommen. Übung, Tonart und Hand bleiben gemerkt, wenn „Nur Rhythmus“ gewählt ist.
 - Kalibrierung und Prüfrunde führen dorthin zurück, wo sie gestartet wurden: in die Einstellungen oder, beim Angebot vor dem ersten Start, auf die Startseite.
 - Mikrofon als Eingabe: Die Schläge werden direkt in der Audiozeit erkannt. Klick und Schlag laufen über dasselbe Mikrofon, deshalb ist die Verzögerung des Klicks in der Aufnahme schon der ganze Versatz. Das Mikrofon bleibt offen, solange es gewählt ist, weil sich seine Latenz beim Öffnen ändern kann. Zwischen zwei Schlägen müssen 40 ms liegen.
 - Treffen im Einzähler vier Schläge auf 5 ms gleichmäßig ein, hört das Mikrofon den Klick. Das Programm rät dann zu Kopfhörern.
@@ -84,14 +90,14 @@ Geplantes steht in `ROADMAP.md`.
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
 - [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.
 - [x] Zu frühe Anschläge geklärt: Die Prüfrunde am Nektar Panorama T6 mit Focusrite Scarlett 2i2 zeigt 3,1 ms ± 0,7 Unterschied zwischen Programm und Aufnahme. Die Kalibrierung stimmt, das Spiel liegt rund 50 ms vor dem Klick (Streuung rund 40 ms).
-- [ ] Wertung nach Klick mit echtem Spiel prüfen: Passen Toleranz und Bonus? Erste Runde am Drum-Pad noch mit alter Wertung: Achtel bei 100 BPM, im Mittel 15 ms vor dem Klick, Streuung 13 ms.
+- [x] Wertung nach Klick mit echtem Spiel am Drum-Pad geprüft (30.12.2026): passt so, Toleranz und Bonus bleiben. Runde davor am Drum-Pad noch mit alter Wertung: Achtel bei 100 BPM, im Mittel 15 ms vor dem Klick, Streuung 13 ms.
 - [ ] Computertastatur, Maus und Mikrofon am echten Gerät testen (bisher nur simuliert), beim Mikrofon vor allem Empfindlichkeit und ob der Versatz nach einem Neustart gleich bleibt
 - [ ] Tempo-Leiter, Klaviermodus und Klaviatur mit echtem Keyboard testen
 - [ ] Klick mit Pausen mit echtem Spiel prüfen: Ist das Ergebnis bei der eigenen Streuung oft genug eindeutig? (bisher nur simuliert)
 - [ ] Klaviermodus für beide Hände zusammen
+- [ ] Training und Verlauf mit echtem Spiel über mehrere Tage prüfen (bisher nur simulierte Anschläge und erfundene Runden)
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten
 
 - Prüfung, ob der angezeigte Fingersatz wirklich gespielt wird
-- Übungsverlauf über mehrere Tage
