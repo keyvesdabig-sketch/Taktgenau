@@ -393,7 +393,7 @@ dd small { font-size: 15px; font-weight: 400; color: var(--ink2); }
           <details class="extra" id="checks">
             <summary>Kalibrierung prüfen</summary>
             <p>Beides braucht das Mikrofon und den Klick aus dem Lautsprecher.</p>
-            <div><button id="checkRound" type="button">Prüfrunde</button><p>8 Takte spielen, danach siehst du, ob Programm und Aufnahme übereinstimmen.</p></div>
+            <div><button id="checkRound" type="button">Prüfrunde</button><p>4 Takte spielen, danach siehst du, wie genau das Programm misst.</p></div>
             <div><button id="toBench" type="button">Live-Vergleich</button><p>Abweichung vom Klick bei jedem Schlag, laut MIDI und laut Aufnahme.</p></div>
           </details>
           <details class="extra">
@@ -1277,7 +1277,7 @@ const isLeak = devs => devs.length >= LEAK_CLICKS && Math.max(...devs) - Math.mi
 
 // ---------- Prüfrunde ----------
 // In jedem zweiten Takt schweigt der Klick, damit das Tastengeräusch frei steht.
-const CHECK_BPM = 60, CHECK_BARS = 8;
+const CHECK_BPM = 60, CHECK_BARS = 4;
 const silentBeat = k => k >= 0 && Math.floor(k / BEATS) % 2 === 1;
 
 // rows: { prog, heard } je Anschlag, Abweichung vom Klick in ms laut Programm und laut Aufnahme.
@@ -1403,6 +1403,8 @@ function sampleClock() {
   if (clock.samples.length > 200) clock.samples.shift();
   clock.offset = median(clock.samples);
 }
+// Verzögerung der Tonausgabe in ms, die gerade in der Zeitbasis steckt
+const usedLatency = () => (clock.offset - performance.now() / 1000 + ctx.currentTime) * 1000;
 const toAudio = perfMs => perfMs / 1000 - clock.offset; // Systemzeit -> hörbare Audiozeit
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1546,7 +1548,7 @@ function showPlay(hasInput) {
   // Mit Noten zeigen die Felder den Fortschritt der Runde, sonst je Takt den Anteil der Treffer.
   $('bars').hidden = cal || lane && !bars;
   $('bars').className = lane ? 'thin' : '';
-  $('bars').replaceChildren(...Array.from({ length: lane && bars || 8 }, () => {
+  $('bars').replaceChildren(...Array.from({ length: bars || 8 }, () => {
     const el = document.createElement('div');
     el.append(document.createElement('i'));
     return el;
@@ -1565,6 +1567,7 @@ const setLevel = factor => $('play').style.setProperty('--level', `var(--l${fact
 
 function tick() {
   sampleClock();
+  probe?.latencies.push(usedLatency());
   const s = run.session, heard = toAudio(performance.now());
   // Vor dem Einplanen der Klicks, damit das neue Tempo rechtzeitig feststeht.
   const decided = run.ladder?.advance(heard);
@@ -2004,13 +2007,13 @@ let probe = null; // Mikrofon und Aufnahme einer laufenden Prüfrunde
 let take = null;  // ausgewertete Prüfrunde
 
 function offerCheck() {
-  calView('Prüfrunde', [], 'Du spielst 8 Takte Viertel bei 60 BPM, ausgewertet wie im normalen Spiel. Das Mikrofon nimmt Klick und Tasten gemeinsam auf, danach siehst du, ob Programm und Aufnahme übereinstimmen. In jedem zweiten Takt schweigt der Klick, spiel dann einfach weiter. Der Klick muss im Mikrofon zu hören sein, nutze also Lautsprecher oder lege den Kopfhörer daneben.',
+  calView('Prüfrunde', [], 'Du spielst 4 Takte Viertel bei 60 BPM, rund 20 Sekunden mit Einzähler, ausgewertet wie im normalen Spiel. Das Mikrofon nimmt Klick und Tasten gemeinsam auf, danach siehst du, wie genau das Programm misst. Wie genau du triffst, spielt keine Rolle. In jedem zweiten Takt schweigt der Klick, spiel dann einfach weiter. Der Klick muss im Mikrofon zu hören sein, nutze also Lautsprecher oder lege den Kopfhörer daneben.',
     [['Prüfrunde starten', checkRound], backButton]);
 }
 
 async function checkRound() {
   if (busy()) return;
-  const p = probe = { stream: null, rec: null, delays: [] };
+  const p = probe = { stream: null, rec: null, delays: [], latencies: [] };
   const stillOn = () => probe === p;
   try {
     if (!await inputReady()) throw new Error('Für die Prüfrunde wird ein MIDI-Eingang benötigt.');
@@ -2041,7 +2044,7 @@ async function finishCheck(session, completed) {
   if (!completed) { closeProbe(); return goHome('Prüfrunde abgebrochen.'); }
   calView('Aufnahme wird ausgewertet', [], '', []);
   await sleep(400); // der letzte Anschlag soll ganz in der Aufnahme stehen
-  const { rec, delays } = probe, rate = ctx.sampleRate, s = session;
+  const { rec, delays, latencies } = probe, rate = ctx.sampleRate, s = session;
   const audible = Array.from({ length: BEATS + s.limit }, (_, i) => i - BEATS).filter(k => !silentBeat(k));
   const click = clickDelay(audible.map(k => rec.read(s.time(k), s.time(k) + 0.58)),
     audible.map(k => (k % BEATS === 0 ? clicks.accent : clicks.beat).getChannelData(0)), rate);
@@ -2055,30 +2058,32 @@ async function finishCheck(session, completed) {
   const rows = beats.filter(b => b.heard !== null), r = compareTakes(rows, s.offsetMs);
   if (r.verdict === 'few') return checkFailed(`Nur ${r.count} Anschläge waren in der Aufnahme zu erkennen. Stell das Mikrofon näher heran und schlag kräftiger an.`);
   take = { s, rec, lag, beats, i: Math.max(0, beats.findIndex(b => !silentBeat(b.k))) };
-  showCheck(r, rows, delays);
+  showCheck(r, rows, delays, click, latencies);
 }
 
-function showCheck(r, rows, delays) {
-  const s = take.s, withClick = take.beats.filter(b => !silentBeat(b.k)).map(b => b.prog);
-  const both = `Laut Programm lagst du ohne Klick im Mittel ${fmtDev(r.prog)}, laut Aufnahme ${fmtDev(r.heard)}.`;
+function showCheck(r, rows, delays, click, latencies) {
+  // Es geht nur um die Messung. Wie genau gespielt wurde, kürzt sich im Unterschied heraus.
+  const { s } = take, spread = `± ${fmtMs(r.sd)} ms`, error = `${fmtMs(Math.abs(r.diff))} ms zu ${r.diff < 0 ? 'früh' : 'spät'}`;
   const [title, text] = {
-    ok: ['Das Programm misst richtig', both + (Math.abs(r.heard) > 15 ? ' Die Abweichung liegt also am Spiel und nicht an der Kalibrierung.' : '')],
-    off: ['Die Kalibrierung passt nicht', `${both} Mit ${r.offsetMs} ms Versatz statt ${s.offsetMs} ms würden beide übereinstimmen.`],
-    unsteady: ['Kein klares Ergebnis', both + ' Der Unterschied schwankt von Anschlag zu Anschlag zu stark. Sieh dir einzelne Anschläge im Wellenbild an.'],
+    ok: ['Das Programm misst genau', `Es meldet deine Schläge im Mittel ${error}, bis 5 ms gelten als genau. Von Schlag zu Schlag schwankt die Messung um ${spread}.`],
+    off: [`Das Programm misst ${error}`, `Von Schlag zu Schlag schwankt die Messung nur um ${spread}, der Fehler ist also fest. Lade zuerst die Seite neu und prüfe noch einmal. Bleibt er gleich, gleichen ihn ${r.offsetMs} ms Versatz statt ${s.offsetMs} ms aus.`],
+    unsteady: ['Kein klares Ergebnis', `Der Unterschied zwischen Programm und Aufnahme schwankt um ${spread}, das ist zu viel für ein Urteil. Sieh dir einzelne Anschläge im Wellenbild an.`],
   }[r.verdict];
   $('checkTitle').textContent = title;
   $('checkText').textContent = text;
   const actions = [['Nochmal prüfen', checkRound], ['Zurück zu Gerät und Klang', () => goHome('')]];
-  if (r.verdict === 'off') actions.unshift(offsetButton(r.offsetMs));
+  if (r.verdict === 'off') actions.splice(1, 0, offsetButton(r.offsetMs));
   setButtons('checkActions', actions);
   fillList('checkList', [
-    ['Unterschied', `${fmtMs(r.diff)} ms`, `± ${fmtMs(r.sd)}`],
+    ['Unterschied zur Aufnahme', `${fmtMs(r.diff)} ms`, `± ${fmtMs(r.sd)}`],
     ['Verglichene Anschläge', String(r.used), `von ${r.count}`],
-    ['Programm, Takte mit Klick', withClick.length ? `${fmtMs(mean(withClick))} ms` : '–', withClick.length > 1 ? `± ${fmtMs(stdev(withClick))}` : ''],
-    ['Programm, Takte ohne Klick', `${fmtMs(r.prog)} ms`, `± ${fmtMs(stdev(rows.map(b => b.prog)))}`],
-    ['Aufnahme, Takte ohne Klick', `${fmtMs(r.heard)} ms`, `± ${fmtMs(stdev(rows.map(b => b.heard)))}`],
     ['Eingestellter Versatz', `${s.offsetMs} ms`, ''],
     ['Zustellung', `${fmtMs(median(delays))} ms`, `${fmtMs(Math.min(...delays))} bis ${fmtMs(Math.max(...delays))}`],
+    // Daran lässt sich erkennen, ob ein großer Unterschied von der Tonausgabe kommt.
+    ['Klick in der Aufnahme', `${fmtMs(click.mean)} ms`, `± ${fmtMs(click.sd)}`],
+    ['Eingerechnete Tonverzögerung', `${fmtMs(median(latencies))} ms`, `± ${fmtMs(stdev(latencies))}`],
+    ['Tonverzögerung laut Browser', ctx.outputLatency === undefined ? '–' : `${fmtMs(ctx.outputLatency * 1000)} ms`, ''],
+    ['Tonuhr', clock.native ? 'Zeitstempel' : 'Ersatzwert', ''],
   ]);
   fillTable('checkTable', rows.map(b => [beatName(b.k), fmtMs(b.prog), fmtMs(b.heard), fmtMs(b.prog - b.heard)]));
   show('check');

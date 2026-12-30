@@ -22,7 +22,7 @@ Geplantes steht in `ROADMAP.md`.
 - Eingabe wählbar: MIDI, Computertastatur, Maus (auch Touch) oder Mikrofon mit Empfindlichkeit und Test; Versatz je Eingabe. Der Klaviermodus braucht MIDI.
 - Kalibrierung per Mikrofon: misst Klick und Tastengeräusch in derselben Aufnahme, ohne dass man im Takt spielen muss; wird vor dem ersten Start angeboten
 - Ersatz ohne Mikrofon: zum Klick spielen, endet, sobald der Wert genau genug ist, mit Gegentest
-- Prüfrunde: 8 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild und Anhören
+- Prüfrunde: 4 Takte Viertel bei 60 BPM, vergleicht die Werte des Programms je Anschlag mit der Aufnahme, mit Wellenbild, Anhören und Messwerten zur Tonausgabe
 - Live-Vergleich von MIDI und Audio (Gerät und Klang, Kalibrierung prüfen): zeigt je Schlag die Abweichung vom Klick laut MIDI und laut Aufnahme, dazu Unterschied, Verlauf und Mittelwerte; gedacht für ein Drum-Pad
 - Ansichten: Startseite, Spielen, Auswertung, Verlauf, Gerät und Klang, dazu Kalibrierung, Prüfrunde und Live-Vergleich
 - Startseite in getrennten Bereichen: „Übung einstellen“ (Instrument, bei Klavier Tonfolge mit Tonart und Hand, Notenwert, Tempo, Ablauf), „Vorschau“ ohne Bedienelemente, Start über die ganze Breite, darunter der Tipp. „Ablauf“ zeigt Länge, Tempoänderung, Klickart, Unterteilung, Modus und Toleranz offen als Felder. Über dem Notenbild steht, was in der Runde passiert: Länge mit ungefährer Dauer und Klick. Modus und Toleranz fehlen dort, weil sie nur die Wertung betreffen. Start bleibt immer im Bild. Auf dem Handy sind Verlauf und „Gerät und Klang“ Symbole.
@@ -64,7 +64,7 @@ Geplantes steht in `ROADMAP.md`.
 - Belohnungstöne nur bei höherem Faktor und Rekord, weich und auf den nächsten Schlag gelegt, damit sie das Metronom nicht stören.
 - Während des Spielens sind keine Einstellungen und keine Millisekunden zu sehen (außer beim Kalibrieren).
 - Mikrofonmessung: 8 Klicks, 10 Anschläge, 4 Klicks als Gegenprobe. Versatz = Klickverzögerung + (MIDI-Zeit − Zeit des Geräuschs); die Latenz des Mikrofons hebt sich dabei auf, die persönliche Neigung spielt keine Rolle. Weicht die Gegenprobe um mehr als 5 ms ab, gilt die Messung nicht. Die Aufnahme bleibt im Arbeitsspeicher. Das Ergebnis zeigt Klick- und Tastenwert einzeln mit Streuung.
-- Prüfrunde: In jedem zweiten Takt schweigt der Klick, nur diese Anschläge werden verglichen. Bis 5 ms Unterschied gilt die Kalibrierung als richtig, sonst schlägt das Programm einen Versatz vor. Das Mikrofon ist dabei an; ob Windows die Tonausgabe ohne Mikrofon anders verzögert, zeigt sie nicht.
+- Prüfrunde: In jedem zweiten Takt schweigt der Klick, nur diese Anschläge werden verglichen. 4 Takte genügen: 8 Vergleiche, nötig sind 6, und die Messung schwankt am echten Gerät nur um ± 0,5 bis 0,7 ms. Das Ergebnis nennt nur Messfehler und Schwankung, nichts zum Spiel. Bis 5 ms Unterschied gilt die Messung als genau, sonst rät das Programm, erst neu zu laden und zu wiederholen, und bietet einen Versatz an. Das Mikrofon ist dabei an; ob Windows die Tonausgabe ohne Mikrofon anders verzögert, zeigt sie nicht.
 - Live-Vergleich: Schläge im Sekundentakt, der Klick klingt nur auf jedem zweiten. Verglichen werden die Schläge dazwischen, weil sich auf dem Klick beide Geräusche überdecken; die Mitte errechnet sich aus den Klicks. Dauer höchstens 85 s, ab 6 Schlägen gibt es ein Urteil mit denselben Grenzen wie in der Prüfrunde. Der Versatz ändert sich nur per Knopf.
 - Bluetooth-Kopfhörer: Messung ohne Mikrofon, weil Windows mit aktivem Mikrofon oft den Klangmodus und damit die Verzögerung ändert.
 - Das Aufnahmemodul ist als data-URL eingebettet, weil Browser blob-URLs bei file:// ablehnen.
@@ -103,6 +103,7 @@ Geplantes steht in `ROADMAP.md`.
 - [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt
 - [x] Befunde der UX-Analyse vom 30.12.2026 umgesetzt (Rückmeldung, Auswertung, Startseite, Handy, Verlauf mit wenigen Runden, Diagnose)
 - [ ] Angeheftete Knöpfe am echten Handy prüfen (bisher nur in nachgestellter Handybreite)
+- [ ] Aussetzer der Zeitmessung klären (30.12.2026): Die Prüfrunde zeigte einmal 38,1 ms ± 0,7 Unterschied, nach dem Neuladen bei gleichem Versatz 5,5 ms ± 0,5. Vermutung: Der Browser hat die Tonverzögerung (rund 35 ms) nicht oder falsch gemeldet. Beim nächsten Mal die Messwerte zur Tonausgabe mit einer guten Runde vergleichen. Bis dahin bei großem Unterschied erst neu laden, nicht den Versatz ändern.
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten
