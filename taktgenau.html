@@ -59,6 +59,9 @@ canvas { display: block; width: 100%; }
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-bottom: 3px double var(--ink); padding-bottom: 12px; }
 .top h1 { margin-right: auto; }
+/* Logo: der Name mit dem Schlussstrich eines Notenblatts, dünn und dick */
+#logo { display: flex; align-items: center; gap: .3em; font-size: 42px; line-height: 1; }
+#logo::after { content: ''; width: .1em; height: 1.05em; border: solid; border-width: 0 .17em 0 .05em; }
 #prefs .top { margin-bottom: 14px; }
 .iconic { position: relative; width: 46px; height: 46px; padding: 0; }
 .iconic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; vertical-align: middle; }
@@ -281,6 +284,8 @@ dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Ba
   #play { min-height: calc(100vh - 24px); }
   #taskTitle { font-size: 28px; }
   #setup { min-height: calc(100vh - 24px); }
+  #setup .top { gap: 8px; }
+  #logo { font-size: 29px; }
   #modeRow { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   #modeRow > div:first-child { order: 1; }
   #modeRow > .check { justify-self: center; }
@@ -358,7 +363,7 @@ dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Ba
 <main>
   <section id="setup">
     <div class="top">
-      <h1>Taktgenau</h1>
+      <h1 id="logo">Taktgenau</h1>
       <button id="connect" class="iconic" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3H18V17H2ZM7.3 11V17M12.7 11V17"/><path fill="currentColor" d="M6.3 3H8.3V11H6.3ZM11.7 3H13.7V11H11.7Z"/></svg><span id="lamp" aria-hidden="true"></span></button>
       <button id="toHistory" class="iconic" type="button" aria-label="Verlauf" title="Verlauf"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2V18H18M5 13L9 8L12 11L17 4"/></svg></button>
       <button id="toPrefs" class="iconic" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6H9M14 6H18M2 14H5M10 14H18"/><circle cx="11.5" cy="6" r="2.5"/><circle cx="7.5" cy="14" r="2.5"/></svg></button>

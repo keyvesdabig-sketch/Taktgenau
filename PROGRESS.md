@@ -14,7 +14,7 @@ Geplantes steht in `ROADMAP.md`.
 
 ## Fertig
 
-- Gestaltung „Notenblatt“ (neu am 30.12.2026): Die ganze Seite ist Papier, gegliedert mit Linien statt Kästen. Überschriften, Hinweise und große Zahlen in Old Standard, alles andere in Bahnschrift. Blau steht für Bedienung und die Jetzt-Linie, Grün für Treffer, Orange für daneben. Die Farben stehen als Variablen am Anfang der Stilregeln, die Zeichenflächen lesen sie von dort.
+- Gestaltung „Notenblatt“ (neu am 30.12.2026): Die ganze Seite ist Papier, gegliedert mit Linien statt Kästen. Überschriften, Hinweise und große Zahlen in Old Standard, alles andere in Bahnschrift. Blau steht für Bedienung und die Jetzt-Linie, Grün für Treffer, Orange für daneben. Das Logo ist der Name groß und fett mit dem Schlussstrich eines Notenblatts. Auswahllisten sind Flächen mit eigenem Pfeil statt Linien. Die Farben stehen als Variablen am Anfang der Stilregeln, die Zeichenflächen lesen sie von dort.
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
 - Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
 - Bei Klick mit Pausen zeigt die Auswertung, ob das Tempo in der Stille gehalten wurde, und hinterlegt die stillen Takte in der Zeitachse
