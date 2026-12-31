@@ -310,8 +310,7 @@ dd small { white-space: nowrap; font: 400 16px Bahnschrift, "DIN Alternate", "Ba
   .pick { flex-basis: 130px; }
   .pick select { padding: 4px 28px 4px 10px; background-position: right 9px center; }
   /* Die wichtigste Taste bleibt unten im Bild. */
-  .dock { position: fixed; z-index: 2; inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; box-shadow: 0 0 0 12px var(--page); }
-  .dock { background: var(--page); }
+  .dock { position: fixed; z-index: 2; inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; background: var(--page); box-shadow: 0 0 0 12px var(--page); }
   #review { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   .field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .playHead { grid-template-columns: 1fr auto; padding-bottom: 8px; }
@@ -1895,7 +1894,7 @@ function showCalibration(cal) {
 // ---------- Messung per Mikrofon ----------
 let mic = null; // laufende Messung
 
-// Nimmt bis zu 90 s auf, restart() beginnt von vorn. read() liefert einen Ausschnitt in Audiozeit, onBlock jeden Block sofort.
+// onBlock bekommt jeden Block sofort. Aufgenommen wird erst ab restart(), bis zu 90 s; read() liefert einen Ausschnitt in Audiozeit, release() gibt den Speicher frei.
 async function openRecorder(stream, onBlock) {
   if (!openRecorder.ready) {
     const code = `registerProcessor('taktgenau-rec', class extends AudioWorkletProcessor {
@@ -1905,19 +1904,21 @@ async function openRecorder(stream, onBlock) {
     await ctx.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(code));
     openRecorder.ready = true;
   }
-  const rate = ctx.sampleRate, data = new Float32Array(rate * 90);
-  let origin = Math.round(ctx.currentTime * rate);
+  const rate = ctx.sampleRate;
+  let data = null, origin = 0;
   const source = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'taktgenau-rec', { channelCount: 1, channelCountMode: 'explicit' });
   const silent = ctx.createGain();
   silent.gain.value = 0; // hält die Aufnahme am Laufen, ohne sie hörbar zu machen
   node.port.onmessage = ({ data: [frame, block] }) => {
     onBlock?.(frame, block);
+    if (!data) return;
     const i = frame - origin;
     if (i >= 0 && i + block.length <= data.length) data.set(block, i);
   };
   source.connect(node).connect(silent).connect(ctx.destination);
   return {
-    restart() { origin = Math.round(ctx.currentTime * rate); data.fill(0); },
+    restart() { origin = Math.round(ctx.currentTime * rate); data = new Float32Array(rate * 90); },
+    release() { data = null; },
     read: (from, to) => data.slice(Math.max(0, Math.round(from * rate) - origin), Math.max(0, Math.round(to * rate) - origin)),
     close() { node.port.onmessage = null; source.disconnect(); node.disconnect(); silent.disconnect(); },
   };
@@ -1973,42 +1974,49 @@ async function tryMic() {
   } catch (e) { $('heard').textContent = micError(e); }
 }
 
-async function micCalibrate() {
+// Gemeinsamer Ablauf der Messungen: Mikrofon und Aufnahme öffnen, work(m) ausführen, aufräumen. shared nimmt das Mikrofon der Eingabe.
+// leave läuft beim Abbrechen, failed(text) bei einem Fehler.
+async function measure({ shared, noInput, leave, work, failed }) {
   if (busy()) return;
-  const m = mic = { presses: [], aborted: false, rec: null, out: null };
-  const abort = () => { m.aborted = true; keepOffset(); };
-  m.cancel = [['Abbrechen', abort]];
+  const abort = () => { m.aborted = true; leave(); };
+  const m = mic = { presses: [], done: false, aborted: false, rec: null, out: null, cancel: [['Abbrechen', abort]] };
   const stillOn = () => { if (m.aborted) throw m; };
   let stream;
   try {
-    if (!await inputReady()) throw new Error('Zum Kalibrieren wird ein MIDI-Eingang benötigt.');
-    const sound = settings.source === 'sound';
+    if (!await inputReady()) throw new Error(noInput);
     askForMic(abort);
-    if (!sound) stream = await openMic();
+    if (!shared) stream = await openMic();
     stillOn();
     await prepareAudio();
     stillOn();
-    m.rec = sound ? await openEar() : await openRecorder(stream);
+    m.rec = shared ? await openEar() : await openRecorder(stream);
     stillOn();
     m.rec.restart();
     m.out = openOutput(Math.max(0.5, settings.volume));
-    if (sound) {
-      // Klick und Schläge laufen über dasselbe Mikrofon, die Verzögerung des Klicks ist schon der ganze Versatz.
-      return showClickResult(await measureClicks(m, MIC_KEYS, 'Klick messen'));
-    }
-    const before = await measureClicks(m, MIC_CLICKS, 'Klick messen');
-    const strikes = await measureStrikes(m, before.mean / 1000);
-    const after = await measureClicks(m, MIC_CHECK, 'Gegenprobe');
-    showMicResult(before, after, strikes);
+    await work(m);
   } catch (e) {
-    if (m.aborted) return;
-    calView('Messung nicht gelungen', [], micError(e), [['Nochmal messen', micCalibrate], ['Ohne Mikrofon messen', () => start('cal')], ['Zurück', keepOffset]]);
+    if (!m.aborted) failed(micError(e));
   } finally {
-    if (m.rec !== ear) m.rec?.close();
+    if (m.rec === ear) m.rec?.release(); else m.rec?.close(); // das Mikrofon der Eingabe bleibt offen
     m.out?.disconnect();
     stopStream(stream);
     if (mic === m) mic = null;
   }
+}
+function micCalibrate() {
+  const sound = settings.source === 'sound';
+  return measure({
+    shared: sound, noInput: 'Zum Kalibrieren wird ein MIDI-Eingang benötigt.', leave: keepOffset,
+    async work(m) {
+      // Klick und Schläge laufen über dasselbe Mikrofon, die Verzögerung des Klicks ist schon der ganze Versatz.
+      if (sound) return showClickResult(await measureClicks(m, MIC_KEYS, 'Klick messen'));
+      const before = await measureClicks(m, MIC_CLICKS, 'Klick messen');
+      const strikes = await measureStrikes(m, before.mean / 1000);
+      const after = await measureClicks(m, MIC_CHECK, 'Gegenprobe');
+      showMicResult(before, after, strikes);
+    },
+    failed: text => calView('Messung nicht gelungen', [], text, [['Nochmal messen', micCalibrate], ['Ohne Mikrofon messen', () => start('cal')], ['Zurück', keepOffset]]),
+  });
 }
 // Wartet, bis done() zutrifft. Wirft m, wenn die Messung m abgebrochen wurde.
 async function waitFor(m, done) {
@@ -2098,6 +2106,7 @@ async function checkRound() {
     if (!stillOn()) return;
     p.rec = await openRecorder(stream);
     if (!stillOn()) return p.rec.close();
+    p.rec.restart();
     await start('check');
   } catch (e) {
     if (stillOn()) checkFailed(micError(e));
@@ -2214,34 +2223,18 @@ const BENCH_WHY = {
   quiet: 'Im Mikrofon war kein Schlag zu hören. Schlag kräftiger oder stell das Mikrofon näher heran.',
 };
 
-async function runBench() {
-  if (busy()) return;
-  const m = mic = { presses: [], done: false, aborted: false };
-  let stream, rec, out;
-  try {
-    if (!await inputReady()) throw new Error('Für den Vergleich wird ein MIDI-Eingang benötigt.');
-    askForMic(() => { m.aborted = true; goHome(''); });
-    stream = await openMic();
-    if (m.aborted) return;
-    await prepareAudio();
-    if (m.aborted) return;
-    rec = await openRecorder(stream);
-    if (m.aborted) return;
-    out = openOutput(Math.max(0.5, settings.volume));
-    rec.restart();
-    const live = bench = new LiveCompare(ctx.currentTime + 0.5, getOffset(), clicks.accent.getChannelData(0), ctx.sampleRate, rec.read);
-    m.finish = () => { m.done = true; };
-    openBench(m.finish);
-    await compareStrikes(m, live, out);
-    finishBench();
-  } catch (e) {
-    if (!m.aborted) calView('Vergleich nicht gelungen', [], micError(e), [['Nochmal', runBench], backButton]);
-  } finally {
-    rec?.close();
-    out?.disconnect();
-    stopStream(stream);
-    if (mic === m) mic = null;
-  }
+function runBench() {
+  return measure({
+    noInput: 'Für den Vergleich wird ein MIDI-Eingang benötigt.', leave: () => goHome(''),
+    async work(m) {
+      const live = bench = new LiveCompare(ctx.currentTime + 0.5, getOffset(), clicks.accent.getChannelData(0), ctx.sampleRate, m.rec.read);
+      m.finish = () => { m.done = true; };
+      openBench(m.finish);
+      await compareStrikes(m, live);
+      finishBench();
+    },
+    failed: text => calView('Vergleich nicht gelungen', [], text, [['Nochmal', runBench], backButton]),
+  });
 }
 
 function openBench(finish) {
@@ -2255,13 +2248,13 @@ function openBench(finish) {
 }
 
 // Spielt den Klick und vergleicht jeden Anschlag, bis m.done gesetzt oder die Zeit um ist.
-async function compareStrikes(m, live, out) {
+async function compareStrikes(m, live) {
   let next = 0, ready = false;
   while (!m.done) {
     await sleep(30);
     sampleClock();
     const now = ctx.currentTime;
-    for (; live.clickTime(next) < now + 0.3; next++) playAt(clicks.accent, out, live.clickTime(next));
+    for (; live.clickTime(next) < now + 0.3; next++) playAt(clicks.accent, m.out, live.clickTime(next));
     live.listen(now);
     if (!live.click) {
       m.presses.length = 0;
