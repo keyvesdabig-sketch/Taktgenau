@@ -1,8 +1,10 @@
 # Taktgenau: Projektstand
 
-Stand: 30.12.2026
+Stand: 31.12.2026
 
 Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei ohne Abhängigkeiten, läuft in Chrome und Edge.
+
+Online: https://keyvesdabig-sketch.github.io/Taktgenau/ (Quelltext: https://github.com/keyvesdabig-sketch/Taktgenau)
 
 Geplantes steht in `ROADMAP.md`.
 
@@ -11,6 +13,9 @@ Geplantes steht in `ROADMAP.md`.
 - `taktgenau.html`: das ganze Programm. Die Auswertungslogik steht zwischen den Markierungen `CORE-START` und `CORE-END` und kommt ohne Browser aus.
 - Einstellungen lädt `loadSettings()`, dort werden auch Werte früherer Fassungen übernommen. `createRun()` legt alle Felder einer laufenden Übung an (`run`), `finishRound()` die der ausgewerteten Runde (`shown`).
 - `tests/core.test.js`: liest diesen Block direkt aus der HTML-Datei. Ausführen mit `node --test tests/core.test.js`.
+- `index.html`: leitet nur zu `taktgenau.html` weiter, damit die App unter der Hauptadresse von GitHub Pages startet.
+- `LICENSE` (MIT, für das Programm) und `OFL.txt` (für die eingebettete Schrift).
+- `measure()` enthält den gemeinsamen Ablauf von Kalibrierung per Mikrofon und Prüfrunde. Der Aufnahmepuffer (90 s, rund 17 MB) wird erst mit Beginn einer Aufnahme belegt und danach freigegeben.
 
 ## Fertig
 
@@ -38,11 +43,15 @@ Geplantes steht in `ROADMAP.md`.
 - Auswertung mit Fazit, Vorschlag, Vergleich mit den letzten Runden, Zeitachse und drei Hauptwerten: Genauigkeit, Lage, Streuung. In der Punktejagd zusätzlich Sterne, Punkte, Trefferquote und beste Serie, bei steigendem Tempo die Trefferquote je Tempo. Alles Weitere (Trefferquote im Training, Gleichmäßigkeit, ausgelassene und zusätzliche Noten, Profile) steht im aufklappbaren Bereich „Details“, der sich merkt, ob er offen ist.
 - Bis 760 px Breite bleiben Start und in der Auswertung „Nochmal“ mit dem Vorschlag unten im Bild stehen
 - Verlauf auf eigener Seite: Genauigkeit, Lage und Streuung je Runde, Auswahl nach Übung und Tempo, Tabelle der letzten 20 Runden mit Modus (in den Bildern: Training gefüllt, Spiel hohl), Sichern und Laden als Datei. Bilder ab der zweiten Runde über die volle Breite; bis zur zehnten steht dort, wie viele Runden bis zum Vergleich mit dem Anfang fehlen
+- Online über GitHub Pages (31.12.2026), öffentliches Repository, MIT-Lizenz
+- Korrekturen vom 31.12.2026: Die Leertaste startet auch nach einem Mausklick auf „Punktejagd“ oder „Unterteilung“, statt die Auswahl wieder umzuschalten. „Stopp“ bleibt auf dem Handy beim Spielen im Bild, auch quer. „Tempo in den Pausen“ ragt in der Auswertung nicht mehr über sein Feld hinaus.
 
 ## Entscheidungen
 
+- Veröffentlicht wird direkt aus `main`: Jeder Push erscheint nach kurzer Zeit online. Es gibt nur eine Fassung der App, die frühere Kopie im Ordner `taktgenau-web` ist gelöscht.
+- Einstellungen, Versatz und Verlauf liegen im Browser je Adresse. Die Online-Fassung fängt deshalb leer an; der Verlauf lässt sich als Datei übertragen, der Versatz wird neu gemessen oder von Hand eingetragen.
 - Die App ist immer hell, auch bei dunklem Systemdesign. Seit die ganze Seite Papier ist, gibt es keine dunkle Umgebung mehr.
-- Old Standard ist als kleine Teilmenge (deutsche Zeichen, drei Schnitte, zusammen rund 46 KB) in der Datei eingebettet, damit die App per Doppelklick und ohne Internet läuft. Lizenz: SIL Open Font License, der Hinweis steht bei der Schrift. Fehlende Zeichen kommen aus Georgia. Texte bleiben in Bahnschrift.
+- Old Standard ist als kleine Teilmenge (deutsche Zeichen, drei Schnitte, zusammen rund 46 KB) in der Datei eingebettet, damit die App per Doppelklick und ohne Internet läuft. Lizenz: SIL Open Font License, der Hinweis steht bei der Schrift, der volle Text in `OFL.txt`. Fehlende Zeichen kommen aus Georgia. Texte bleiben in Bahnschrift.
 - Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Im Schnitt deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
 - Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
@@ -102,7 +111,8 @@ Geplantes steht in `ROADMAP.md`.
 - [ ] Training und Verlauf mit echtem Spiel über mehrere Tage prüfen (bisher nur simulierte Anschläge und erfundene Runden)
 - [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt
 - [x] Befunde der UX-Analyse vom 30.12.2026 umgesetzt (Rückmeldung, Auswertung, Startseite, Handy, Verlauf mit wenigen Runden, Diagnose)
-- [ ] Angeheftete Knöpfe am echten Handy prüfen (bisher nur in nachgestellter Handybreite)
+- [ ] Online-Fassung mit echtem MIDI-Gerät und Mikrofon testen (bisher nur geprüft, dass sie lädt und der lokalen Datei entspricht)
+- [ ] Angeheftete Knöpfe am echten Handy prüfen, auch „Stopp“ beim Spielen (bisher nur in nachgestellter Handygröße). Bei nur 560 px Höhe verdeckt „Stopp“ in der Punktejagd die Beschriftungen unter Serie, Faktor und Punkten.
 - [ ] Aussetzer der Zeitmessung klären (30.12.2026): Die Prüfrunde zeigte einmal 38,1 ms ± 0,7 Unterschied, nach dem Neuladen bei gleichem Versatz 5,5 ms ± 0,5. Vermutung: Der Browser hat die Tonverzögerung (rund 35 ms) nicht oder falsch gemeldet. Beim nächsten Mal die Messwerte zur Tonausgabe mit einer guten Runde vergleichen. Bis dahin bei großem Unterschied erst neu laden, nicht den Versatz ändern.
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
