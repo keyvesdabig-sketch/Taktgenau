@@ -932,6 +932,8 @@ class Session {
   good(k, tolMs) {
     return this.hits.has(k) && !this.wrong.has(k) && Math.abs(this.hits.get(k)) <= this.tolerance(tolMs, k);
   }
+  // Ist der Anschlag r aus add() selbst ein Treffer? Auch dann, wenn er einen ungenaueren auf derselben Note ersetzt.
+  hitBy(r, tolMs) { return !r.extra && this.good(r.k, tolMs); }
 
   add(rawTime, note) {
     const t = rawTime - this.offsetMs / 1000, x = this.indexAt(t), k = Math.round(x);
@@ -1254,6 +1256,11 @@ function updateRecord(records, key, score) {
   const previous = records[key] || 0, isNew = score > previous;
   if (isNew) records[key] = score;
   return { previous, isNew };
+}
+// Übernimmt, was ein zweites offenes Fenster gespeichert hat: seine Versätze und höheren Rekorde. Alles andere bleibt je Fenster.
+function adoptStored(settings, stored) {
+  Object.assign(settings.offsets, stored?.offsets);
+  for (const [key, score] of Object.entries(stored?.records ?? {})) updateRecord(settings.records, key, score);
 }
 
 // Live-Fortschritt: Serie, Takte und kurze Hinweise.
@@ -1700,12 +1707,16 @@ function loadSettings() {
   return s;
 }
 const settings = loadSettings();
-const save = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
+const stored = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const store = () => { try { localStorage.setItem('taktgenau', JSON.stringify(settings)); } catch {} };
+// Erst übernehmen, was ein zweites Fenster inzwischen gespeichert hat, sonst ginge es verloren.
+const save = () => { adoptStored(settings, stored('taktgenau')); store(); };
 // Verlauf der Runden, getrennt von den Einstellungen gespeichert
 const HISTORY_KEY = 'taktgenau-verlauf';
 let rounds = [];
-try { rounds = mergeHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'), []); } catch {}
-const saveHistory = () => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rounds)); return true; } catch { return false; } };
+const adoptHistory = () => { const list = stored(HISTORY_KEY); if (Array.isArray(list)) rounds = mergeHistory(list, rounds); };
+adoptHistory();
+const saveHistory = () => { adoptHistory(); try { localStorage.setItem(HISTORY_KEY, JSON.stringify(rounds)); return true; } catch { return false; } };
 const say = text => { $('message').textContent = $('prefsMessage').textContent = text; if (text) $('message').scrollIntoView({ block: 'nearest' }); };
 
 const source = () => SOURCES[settings.source];
@@ -2237,7 +2248,8 @@ async function tryMic() {
 // leave läuft beim Abbrechen, failed(text) bei einem Fehler.
 async function measure({ shared, noInput, leave, work, failed }) {
   if (busy()) return;
-  const abort = () => { m.aborted = true; leave(); };
+  // Gleich freigeben: Solange der Browser nach dem Mikrofon fragt, läuft die Messung sonst weiter und blockiert den Start.
+  const abort = () => { m.aborted = true; if (mic === m) mic = null; leave(); };
   const m = mic = { presses: [], done: false, aborted: false, rec: null, out: null, cancel: [['Abbrechen', abort]] };
   const stillOn = () => { if (m.aborted) throw m; };
   let stream;
@@ -2670,9 +2682,9 @@ function register(t, note) {
   if (run.range) showPress(note, r);
   if (!r) return;
   run.cal?.add(r);
-  const result = run.progress?.hit(r);
-  if (run.lane) onResult(r, result);
-  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok: result?.hit, second: eighths(r.k) ? run.session.isSecond(r.k) : undefined });
+  const result = run.progress?.hit(r), ok = !!result && run.session.hitBy(r, run.progress.tolMs); // gefärbt wird wie in der Auswertung
+  if (run.lane) onResult(r, result, ok);
+  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok, second: eighths(r.k) ? run.session.isSecond(r.k) : undefined });
   if (run.recent.length > 12) run.recent.shift();
 }
 
@@ -2689,12 +2701,12 @@ const nextTarget = now => {
   return s.hits.has(k) ? k + 1 : k;
 };
 
-function onResult(r, result) {
+function onResult(r, result, ok) {
   const at = performance.now(), factor = run.game ? result.factor : 1; // im Training gibt es nur getroffen oder daneben
   run.result = { ...result, at };
-  if (!r.extra) run.marks.set(r.k, { at, factor, ok: result.hit });
+  if (!r.extra) run.marks.set(r.k, { at, factor, ok });
   const press = run.presses.get(run.lastPress);
-  if (press) press.color ??= result.hit ? 'l' + factor : 'line2';
+  if (press) press.color ??= ok ? 'l' + factor : 'line2';
   if (!run.game) return;
   setLevel(factor);
   if (result.up) { run.levelAt = at; reward(factor); }
@@ -2707,7 +2719,11 @@ function onResult(r, result) {
 // Der Versatz gilt je Eingang, weil jedes Gerät eine eigene Latenz hat.
 const offsetKey = () => settings.source !== 'midi' ? source().name : $('input').selectedOptions[0]?.text || 'Alle Eingänge';
 const getOffset = () => settings.offsets[offsetKey()] ?? 0;
-function setOffset(ms) { settings.offsets[offsetKey()] = ms; save(); showOffset(); }
+function setOffset(ms) {
+  adoptStored(settings, stored('taktgenau')); // vor dem neuen Wert, sonst käme der alte zurück
+  settings.offsets[offsetKey()] = ms;
+  store(); showOffset();
+}
 function showOffset() {
   const known = offsetKey() in settings.offsets;
   $('offset').value = getOffset();
@@ -3655,6 +3671,11 @@ $('timeline').onpointermove = e => {
 $('timeline').onpointerleave = () => { $('readout').textContent = ''; };
 
 addEventListener('resize', redraw);
+// Ein zweites Fenster hat gespeichert
+addEventListener('storage', e => {
+  if (e.key === 'taktgenau') { adoptStored(settings, stored(e.key)); showOffset(); }
+  if (e.key === HISTORY_KEY) { adoptHistory(); if (!$('history').hidden) renderHistory(); }
+});
 function redraw() {
   renderTask();
   if (!$('check').hidden) drawWave();

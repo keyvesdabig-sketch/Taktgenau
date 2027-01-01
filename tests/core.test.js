@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, adoptStored, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, adoptStored, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -926,4 +926,23 @@ test('Swing: ein anderes Verhältnis verschiebt bei wechselnden Notenwerten wede
   for (const v of st.values) near(v.mean, 2, 1e-6);
   for (const c of st.changes) { near(c.head, 2, 1e-6); near(c.rest, 2, 1e-6); }
   assert.match(changeText(st), /nicht eindeutig/); assert.equal(swingState(st.swing), 'flat');
+});
+
+test('zwei Fenster: Versatz und Rekorde des anderen kommen dazu, der höhere Rekord bleibt', () => {
+  const own = { bpm: 90, offsets: { Maus: 5, Pad: 1 }, records: { a: 100, b: 300 } };
+  adoptStored(own, { bpm: 60, offsets: { Pad: 42 }, records: { a: 200, b: 50, c: 7 } });
+  assert.deepEqual(own, { bpm: 90, offsets: { Maus: 5, Pad: 42 }, records: { a: 200, b: 300, c: 7 } });
+  for (const nothing of [null, {}]) adoptStored(own, nothing);
+  assert.deepEqual(own.offsets, { Maus: 5, Pad: 42 });
+});
+
+test('erst zu früh, dann genau auf derselben Note: Treffer, aber die Serie bricht ab', () => {
+  const s = make({ n: 1 }), p = new Progress(s, 20);
+  for (let k = 0; k < 10; k++) p.hit(s.add(s.time(k)));
+  p.hit(s.add(s.time(10) - 0.06));
+  const r = s.add(s.time(10) + 0.002);
+  assert.equal(p.hit(r).label, 'Zusätzlich');
+  assert.equal(p.streak, 0);
+  assert.equal(s.hitBy(r, 20), true);
+  assert.equal(s.hitBy(s.add(s.time(10) + 0.05), 20), false); // ein weiterer Anschlag ist selbst kein Treffer
 });

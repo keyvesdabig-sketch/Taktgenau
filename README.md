@@ -45,7 +45,7 @@ Kein Build, keine Abhängigkeiten. Die Tests der Auswertungslogik brauchen nur N
 node --test tests/core.test.js
 ```
 
-Stand und Entscheidungen stehen in [PROGRESS.md](PROGRESS.md), Geplantes in [ROADMAP.md](ROADMAP.md).
+Der Stand steht in [PROGRESS.md](PROGRESS.md), Begründungen in [DECISIONS.md](DECISIONS.md), Geplantes in [ROADMAP.md](ROADMAP.md).
 
 ## Lizenz
 

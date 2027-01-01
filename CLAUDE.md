@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Taktgenau ist ein Rhythmustrainer (MIDI, Tastatur, Maus, Mikrofon) für Chrome und Edge: eine einzige HTML-Datei ohne Abhängigkeiten und ohne Build. Oberfläche, Kommentare, Dokumente und Commit-Texte sind deutsch.
 
-`PROGRESS.md` enthält den Stand, die Begründungen der Entscheidungen (Wertung, Messung, Gestaltung) und die offenen Punkte, `ROADMAP.md` das Geplante. Vor Änderungen an Wertung oder Kalibrierung den Abschnitt „Entscheidungen“ lesen, nach Änderungen `PROGRESS.md` nachführen.
+`PROGRESS.md` enthält den Stand und die offenen Punkte, `ROADMAP.md` das Geplante, `DECISIONS.md` die Begründungen. `DECISIONS.md` nicht zu Beginn jeder Sitzung lesen, sondern vor einer Änderung den betroffenen Abschnitt (Wertung, Notenwerte und Swing, Messung, Daten, Klavier, Gestaltung). Nach Änderungen `PROGRESS.md` nachführen, dort je Funktion eine Zeile, Begründungen in `DECISIONS.md`.
 
 ## Befehle
 
@@ -53,5 +53,5 @@ Im Swing (`swing` der `Session`, wirkt nur auf Achtel, `swung`) sind die Notenab
 - Alles bleibt in der einen Datei und läuft offline, auch per `file://`. Das Aufnahmemodul ist deshalb eine data-URL (blob-URLs lehnen Browser dort ab), die Schrift ist eingebettet.
 - Die eingebettete Schrift Barlow Condensed enthält nur eine Teilmenge (deutsche Zeichen). Fehlende Zeichen kommen aus Ersatzschriften.
 - Farben, Schrift und Regeln der Gestaltung stehen in `DESIGN.md`. Vor Änderungen am Aussehen lesen, vor allem die Regeln zu den Kontrasten.
-- Gespeicherte Daten der Nutzer müssen lesbar bleiben: `localStorage`-Schlüssel `taktgenau` (Einstellungen, Rekorde) und `taktgenau-verlauf` sowie die Verlaufsdatei. Alte Werte übernimmt `loadSettings()`, Verlaufseinträge prüft `cleanEntry()`. Ändert sich die Wertung, brauchen Rekorde einen neuen Vorsatz (derzeit `k|`).
+- Gespeicherte Daten der Nutzer müssen lesbar bleiben: `localStorage`-Schlüssel `taktgenau` (Einstellungen, Rekorde) und `taktgenau-verlauf` sowie die Verlaufsdatei. Versatz nur mit `setOffset()` ändern, denn `save()` übernimmt vorher die Werte eines zweiten Fensters. Alte Werte übernimmt `loadSettings()`, Verlaufseinträge prüft `cleanEntry()`. Ändert sich die Wertung, brauchen Rekorde einen neuen Vorsatz (derzeit `k|`).
 - Noten sind selbst gezeichnet, als SVG in der Vorschau und auf Canvas in der Laufzeile. Zeichenflächen lesen ihre Farben über `readColors()` aus den CSS-Variablen.
