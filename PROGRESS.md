@@ -1,6 +1,6 @@
 # Taktgenau: Projektstand
 
-Stand: 31.12.2026
+Stand: 01.01.2027
 
 Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei ohne Abhängigkeiten, läuft in Chrome und Edge.
 
@@ -15,7 +15,8 @@ Geplantes steht in `ROADMAP.md`.
 - `tests/core.test.js`: liest diesen Block direkt aus der HTML-Datei. Ausführen mit `node --test tests/core.test.js`.
 - `index.html`: leitet nur zu `taktgenau.html` weiter, damit die App unter der Hauptadresse von GitHub Pages startet.
 - `LICENSE` (MIT, für das Programm) und `OFL.txt` (für die eingebettete Schrift).
-- `measure()` enthält den gemeinsamen Ablauf von Kalibrierung per Mikrofon und Live-Vergleich. Der Aufnahmepuffer (90 s, rund 17 MB) wird erst mit Beginn einer Aufnahme belegt und danach freigegeben.
+- `measure()` enthält den gemeinsamen Ablauf von Kalibrierung per Mikrofon und Live-Vergleich. Der Aufnahmepuffer (90 s, rund 17 MB) wird erst mit Beginn einer Aufnahme belegt und danach freigegeben. Ausnahme: Nach einer Prüfrunde bleibt die Aufnahme bis zur nächsten im Speicher, weil Wellenbild und Anhören sie brauchen.
+- Feste Werte stehen je an einer Stelle im Kern: Tempogrenzen (`MIN_BPM`, `MAX_BPM`), Sterngrenzen (`STARS`), Mindestzahl der Noten (`MIN_NOTES`), Rasterpunkte je Takt (`session.barSteps`). Den Vorsatz der Rekorde setzt `recordId()` im Browserteil.
 
 ## Fertig
 
@@ -45,6 +46,8 @@ Geplantes steht in `ROADMAP.md`.
 - Verlauf auf eigener Seite: Genauigkeit, Lage und Streuung je Runde, Auswahl nach Übung und Tempo, Tabelle der letzten 20 Runden mit Modus (in den Bildern: Training gefüllt, Spiel hohl), Sichern und Laden als Datei. Bilder ab der zweiten Runde über die volle Breite; bis zur zehnten steht dort, wie viele Runden bis zum Vergleich mit dem Anfang fehlen
 - Online über GitHub Pages (31.12.2026), öffentliches Repository, MIT-Lizenz
 - Korrekturen vom 31.12.2026: Die Leertaste startet auch nach einem Mausklick auf „Punktejagd“ oder „Unterteilung“, statt die Auswahl wieder umzuschalten. „Stopp“ bleibt auf dem Handy beim Spielen im Bild, auch quer. „Tempo in den Pausen“ ragt in der Auswertung nicht mehr über sein Feld hinaus.
+- Korrekturen vom 01.01.2027: Gewähltes Instrument und gewählter Notenwert bleiben unter der Maus lesbar. „Mikrofon getrennt“ bleibt beim Spielen stehen, statt mit dem nächsten Takt zu verschwinden.
+- Aufgeräumt am 01.01.2027, ohne Änderung am Verhalten: doppelte Regeln und Werte zusammengelegt, der Verlauf öffnet bei vielen Runden deutlich schneller. Verglichen mit der Fassung davor in 13 Ansichten bei drei Breiten; die Messwege liefen mit künstlichem Signal.
 
 ## Entscheidungen
 
@@ -112,6 +115,7 @@ Geplantes steht in `ROADMAP.md`.
 - [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt
 - [x] Befunde der UX-Analyse vom 30.12.2026 umgesetzt (Rückmeldung, Auswertung, Startseite, Handy, Verlauf mit wenigen Runden, Diagnose)
 - [ ] Online-Fassung mit echtem MIDI-Gerät und Mikrofon testen (bisher nur geprüft, dass sie lädt und der lokalen Datei entspricht)
+- [ ] Nach dem Aufräumen vom 01.01.2027 mit echtem Mikrofon prüfen: Kalibrierung, Prüfrunde, Live-Vergleich und das Abziehen des Mikrofons beim Spielen (bisher nur simuliert)
 - [ ] Angeheftete Knöpfe am echten Handy prüfen, auch „Stopp“ beim Spielen (bisher nur in nachgestellter Handygröße). Bei nur 560 px Höhe verdeckt „Stopp“ in der Punktejagd die Beschriftungen unter Serie, Faktor und Punkten.
 - [ ] Aussetzer der Zeitmessung klären (30.12.2026): Die Prüfrunde zeigte einmal 38,1 ms ± 0,7 Unterschied, nach dem Neuladen bei gleichem Versatz 5,5 ms ± 0,5. Vermutung: Der Browser hat die Tonverzögerung (rund 35 ms) nicht oder falsch gemeldet. Beim nächsten Mal die Messwerte zur Tonausgabe mit einer guten Runde vergleichen. Bis dahin bei großem Unterschied erst neu laden, nicht den Versatz ändern.
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
