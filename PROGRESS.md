@@ -15,7 +15,7 @@ Geplantes steht in `ROADMAP.md`.
 - `tests/core.test.js`: liest diesen Block direkt aus der HTML-Datei. Ausführen mit `node --test tests/core.test.js`.
 - `index.html`: leitet nur zu `taktgenau.html` weiter, damit die App unter der Hauptadresse von GitHub Pages startet.
 - `LICENSE` (MIT, für das Programm) und `OFL.txt` (für die eingebettete Schrift).
-- `measure()` enthält den gemeinsamen Ablauf von Kalibrierung per Mikrofon und Prüfrunde. Der Aufnahmepuffer (90 s, rund 17 MB) wird erst mit Beginn einer Aufnahme belegt und danach freigegeben.
+- `measure()` enthält den gemeinsamen Ablauf von Kalibrierung per Mikrofon und Live-Vergleich. Der Aufnahmepuffer (90 s, rund 17 MB) wird erst mit Beginn einer Aufnahme belegt und danach freigegeben.
 
 ## Fertig
 
