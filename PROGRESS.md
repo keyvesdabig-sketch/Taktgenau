@@ -32,6 +32,7 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - Kalibrierung per Mikrofon, Ersatz ohne Mikrofon, Prüfrunde mit Wellenbild, Live-Vergleich von MIDI und Audio
 - Auswertung mit Fazit, Vorschlag, Vergleich mit den letzten Runden, Zeitachse, Genauigkeit, Lage und Streuung; Weiteres unter „Details“
 - Verlauf auf eigener Seite, nach Übung und Tempo, als Datei zu sichern und zu laden
+- Startseite mit ziehbarer Tempo-Skala, Noten auf knappem hellem Blatt und vier Feldern „Schwieriger machen“ (Tempo steigt, Klick setzt aus, Notenwert wechselt, Swing), angesehen bei 1280, 1000, 800 und 375 px
 - Gestaltung „Metronom“, angesehen bei 1280, 760 und 360 px; Start, Stopp und „Nochmal“ bleiben auf dem Handy im Bild
 - Online über GitHub Pages (31.12.2026), öffentliches Repository, MIT-Lizenz
 - Korrekturen vom 01.01.2027 nach Prüfung des ganzen Programmcodes: Zwei offene Fenster überschreiben sich Verlauf, Versatz und Rekorde nicht mehr. Nach „Abbrechen“ während der Mikrofonfrage lässt sich sofort eine Runde starten. Ein genauer Anschlag nach einem ungenauen auf derselben Note wird beim Spielen als Treffer gefärbt.
@@ -58,6 +59,7 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - [ ] Nach dem Aufräumen vom 01.01.2027 mit echtem Mikrofon prüfen: Kalibrierung, Prüfrunde, Live-Vergleich und das Abziehen des Mikrofons beim Spielen (bisher nur simuliert)
 - [ ] Angeheftete Knöpfe am echten Handy prüfen, auch „Stopp“ beim Spielen (bisher nur in nachgestellter Handygröße). Bei nur 560 px Höhe verdeckt „Stopp“ in der Punktejagd die Beschriftungen unter Serie, Faktor und Punkten.
 - [ ] Aussetzer der Zeitmessung klären (30.12.2026): Die Prüfrunde zeigte einmal 38,1 ms ± 0,7 Unterschied, nach dem Neuladen bei gleichem Versatz 5,5 ms ± 0,5. Vermutung: Der Browser hat die Tonverzögerung (rund 35 ms) nicht oder falsch gemeldet. Beim nächsten Mal die Messwerte zur Tonausgabe mit einer guten Runde vergleichen. Bis dahin bei großem Unterschied erst neu laden, nicht den Versatz ändern.
+- [ ] Neue Startseite am echten Handy prüfen, vor allem das Ziehen an der Tempo-Skala (bisher nur mit der Maus), und ob der Tipp zum Start per Pad dort fehlt
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 
 ## Bewusst nicht enthalten

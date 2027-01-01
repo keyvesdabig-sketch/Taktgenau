@@ -81,14 +81,17 @@ Die App läuft offline und als einzelne Datei. Barlow Condensed ist deshalb als 
 - **Kopfzeile** dunkel mit hellbrauner Kante, so niedrig wie jetzt. Kein Rahmen um die ganze Seite, damit auf dem Handy keine Breite verloren geht.
 - **Ecken** 2 px, keine Verläufe, kein nachgeahmtes Metall, keine Schlagschatten.
 - **Start** bleibt unten im Bild, ebenso „Nochmal“ und auf dem Handy „Stopp“. Stopp ist ein Knopf mit Rand und nicht ocker, damit er nicht mit Start verwechselt wird.
-- Reihenfolge und Ort der Bedienelemente sind dieselben wie in „Notenblatt“.
-- Der Rahmen der Skalenplatte steht um die Notenvorschau auf der Startseite.
+- **Startseite:** links das Metronom (Skala, Tempo, Lautstärke, Unterteilung) im Rahmen der Skalenplatte, rechts die Übung: Notenwert, Noten, „Schwieriger machen“, Länge und Start. Beide Seiten sind gleich hoch, Start schließt mit dem Rahmen links ab. Auf dem Handy untereinander.
+- **Noten der Startseite** auf einem hellen Blatt in `--key`, ohne Titel und Text und nur so hoch, wie die Noten es brauchen, sonst wirken sie verloren. Es ist die einzige abgehobene Fläche der Seite.
+- **Umschalter Rhythmus/Klavier** in der Kopfzeile, gewählt in Ocker mit dunkler Schrift.
+- **Kurze Auswahlen** stehen offen nebeneinander, der gewählte Wert in `--go` mit 4 px Unterstrich. Auswahllisten nur bei Tonfolge, Tonart und Hand, auf der Startseite ohne Fläche.
+- **Felder unter „Schwieriger machen“:** Rand in `--line2`, aktiv ganz in `--go` mit Schrift in `--key`. Genau eines ist offen, am Rechner zeigt eine Spitze auf seine Auswahl. Der Stand steht immer als Text da, nie nur als Farbe.
 
 ### Tempo
 
 BPM-Wert mit Tempobezeichnung wie bisher. Die Grenzen stehen nur im Code (`TEMPO_NAMES`). Reihenfolge und Lage der Namen auf der Skala des Vorbilds passen dazu, genaue Grenzen sind dort nicht aufgedruckt.
 
-Möglicher Zusatz, noch zu entscheiden: eine kleine Skala von 30 bis 240 BPM mit einer Marke als Gewicht. Sie wäre nur Anzeige, eingestellt wird weiter mit Feld, − / + und „Tap“.
+Die Skala von 30 bis 240 BPM ist das prägende Element der Startseite: Werte abwechselnd links und rechts, langsam oben, rechts die Tempobezeichnungen. Das Gewicht in `--go` zeigt das Tempo und lässt sich ziehen, es rastet auf den aufgedruckten Werten ein. Zwischenwerte gehen über Feld, − / + und „Tap“. Auf dem Handy liegt die Skala quer, mit jedem dritten Wert beschriftet. Der Stab schwingt nicht.
 
 ## Beim Spielen
 

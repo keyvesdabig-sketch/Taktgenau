@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, adoptStored, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, adoptStored, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, adoptStored, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, SCALE, scalePlace, scaleBpm, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, adoptStored, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, SCALE, scalePlace, scaleBpm, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -945,4 +945,13 @@ test('erst zu früh, dann genau auf derselben Note: Treffer, aber die Serie bric
   assert.equal(p.streak, 0);
   assert.equal(s.hitBy(r, 20), true);
   assert.equal(s.hitBy(s.add(s.time(10) + 0.05), 20), false); // ein weiterer Anschlag ist selbst kein Treffer
+});
+
+test('Tempo-Skala: gleiche Abstände, Zwischenwerte anteilig, beim Ziehen nächster Wert', () => {
+  assert.equal(SCALE[0], 30); assert.equal(SCALE.at(-1), 240);
+  SCALE.forEach((bpm, i) => { assert.equal(scalePlace(bpm), i); assert.equal(scaleBpm(i), bpm); });
+  near(scalePlace(78), SCALE.indexOf(76) + 0.5);
+  assert.equal(scalePlace(0), 0); // Largo beginnt am oberen Rand
+  assert.equal(scaleBpm(-3), 30); assert.equal(scaleBpm(999), 240);
+  assert.equal(scaleBpm(SCALE.indexOf(80) + 0.4), 80);
 });
