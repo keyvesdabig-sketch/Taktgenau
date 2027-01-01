@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars, swingText, swingCue, swingState };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -827,4 +827,103 @@ test('Wechselnde Notenwerte am Klavier: die Tonfolge läuft über den Wechsel we
   const st = s.stats(20);
   assert.equal(st.rate, 1); assert.equal(st.wrong, 0); assert.equal(st.fingers.length, 5);
   assert.equal(st.fingers.reduce((sum, p) => sum + (p?.count ?? 0), 0), s.limit);
+});
+
+const swung = (swing, o = {}) => make({ n: 2, bars: 8, swing, ...o }); // 120 BPM, Schlag 500 ms
+
+test('Swing: die zweite Achtel liegt im gewählten Verhältnis, Schläge bleiben auf dem Klick', () => {
+  for (const r of [1, 1.5, 2, 3]) {
+    const s = swung(r);
+    for (let beat = -4; beat < 32; beat++) {
+      near(s.time(2 * beat), 10 + beat / 2);
+      near(s.time(2 * beat + 1), 10 + (beat + r / (r + 1)) / 2);
+    }
+    for (let x = -6; x < 60; x += 0.25) near(s.indexAt(s.time(x)), x);
+  }
+  const other = make({ n: 3, swing: 2 });
+  assert.equal(other.swung, false); near(other.time(1), 10 + 0.5 / 3);
+});
+
+test('Swing: genaues Spiel trifft alles, auch mit Tempowechsel und wechselnden Notenwerten', () => {
+  for (const o of [{}, { plan: flowPlan('2-3x1') }, { plan: flowPlan('pyramide') }]) for (const r of [1.5, 2, 3]) {
+    const s = swung(r, { ...o, bars: 0 }), p = new Progress(s, 20);
+    s.setTempo(s.barStart(4), 200);
+    for (let k = 0; k < s.barStart(8); k++) {
+      assert.ok(s.time(k + 1) > s.time(k)); near(s.indexAt(s.time(k) + 1e-9), k, 1e-4);
+      p.advance(s.time(k)); p.hit(s.add(s.time(k)));
+    }
+    const st = s.stats(20);
+    assert.equal(st.rate, 1); assert.equal(st.unreliable, false); assert.equal(p.best, s.barStart(8));
+    near(st.swing.ratio, r, 1e-6); near(st.swing.early, 0, 1e-6);
+    assert.equal(swingState(st.swing), 'on');
+  }
+});
+
+test('Swing: Toleranz nach der kurzen Achtel', () => {
+  const s = swung(3, { bpm: 200 }); // kurze Achtel 75 ms
+  near(s.tolerance(50, 2), 18.75); near(s.tolerance(50, 3), 18.75);
+  near(s.stats.call(Object.assign(s, { hits: new Map([[0, 0]]), first: 0, last: 0 }), 50).tol, 18.75);
+  near(make({ n: 2, bpm: 200 }).tolerance(50, 3), 37.5);
+});
+
+test('Swing: das eigene Verhältnis hängt nicht von der Lage zum Klick ab', () => {
+  for (const shift of [-15, 0, 15]) {
+    const s = swung(2); play(s, 64, () => shift); s.complete();
+    near(s.stats(20).swing.ratio, 2, 1e-6);
+  }
+  const straight = swung(3); // gerade gespielt: zweite Achtel 125 ms vor dem Ziel
+  play(straight, 64, k => k % 2 ? -125 : 0); straight.complete();
+  const st = straight.stats(20);
+  near(st.swing.ratio, 1, 1e-6); near(st.swing.early, 125, 1e-6); assert.equal(st.unreliable, false);
+  assert.match(swingText(st.swing), /gerader als das Ziel \(1:1 statt 3:1\): Spiel die zweite Achtel später/);
+  const sug = suggestTempo(st, 120, true);
+  assert.equal(sug.bpm, 120); assert.equal(sug.sub, true); assert.match(sug.text, /zweite Achtel/);
+  near(st.mean, 0, 1e-6); near(straight.place(), 0, 1e-6); // die Schläge liegen auf dem Klick
+  assert.equal(summarize(st), 'Im Mittel auf dem Klick, aber noch ungleichmäßig.');
+  const hard = swung(1.5); play(hard, 64, k => k % 2 ? 40 : 0); hard.complete();
+  assert.match(swingText(hard.stats(20).swing), /stärker als das Ziel .* früher/);
+});
+
+test('Swing: schwankend oder zu kurz gibt kein Urteil, zufälliges Spiel ist unzuverlässig', () => {
+  const few = swung(2); play(few, 10);
+  assert.match(swingText(few.stats(20).swing), /mindestens 8/);
+  assert.equal(swingState({ count: 10, early: 20, sd: 60 }), 'loose');
+  const s = swung(2, { bars: 0 }), rnd = dice(3);
+  for (let t = 10, i = 0; i < 300; i++) s.add(t += 0.1 + rnd() * 0.4);
+  assert.equal(s.stats(20).unreliable, true);
+});
+
+test('Swing: Rat beim Spielen nur bei deutlichem Unterschied', () => {
+  const recent = off => Array.from({ length: 8 }, (_, i) => ({ dev: i % 2 ? off : 5, second: i % 2 === 1 }));
+  assert.match(swingCue(recent(-60)), /später/); assert.match(swingCue(recent(60)), /früher/);
+  assert.equal(swingCue(recent(-10)), null); assert.equal(swingCue(recent(-60).slice(0, 4)), null);
+});
+
+test('Swing: Tempo in den Pausen', () => {
+  const s = swung(2, { bars: 16, click: '2+2' });
+  for (let b = 0, t = 10; b < 64; b++) { // in den Pausen 3 % schneller
+    const quiet = s.silent(2 * b), beat = quiet ? 0.5 / 1.03 : 0.5;
+    if (!quiet) t = 10 + b / 2;
+    s.add(t); s.add(t + beat * 2 / 3); t += beat;
+  }
+  assert.equal(s.drift().state, 'faster'); near(s.drift().factor, 1.03, 0.005);
+});
+
+test('Swing: eigener Verlauf und eigene Rekorde', () => {
+  const s = swung(2); play(s, 64); s.complete();
+  const e = historyEntry(s.stats(20), meta({ n: 2, swing: 2 }));
+  assert.equal(cleanEntry(e).swing, 2); assert.equal('swing' in cleanEntry(entry()), false);
+  assert.equal(comparable([entry({ n: 2 })], e).length, 0);
+  for (const o of [{ swing: 1 }, { swing: 2.5 }, { swing: 'toString' }, { n: 3 }]) assert.equal(cleanEntry({ ...e, ...o }), null);
+  assert.equal(recordKey(2, 100, 20, 8, undefined, 'all', '', 2), '2|100|20|8|swing 2');
+  assert.match(describeTask({ bpm: 80, bars: 8, click: 'all', swing: 1.5 }), /^Swing 1,5:1 · 8 Takte/);
+});
+
+test('Swing: ein anderes Verhältnis verschiebt bei wechselnden Notenwerten weder Lage noch Übergänge', () => {
+  const s = swung(2, { plan: flowPlan('2-3x1') });
+  play(s, s.limit, k => s.isSecond(k) ? -60 : 2); s.complete();
+  const st = s.stats(20);
+  for (const v of st.values) near(v.mean, 2, 1e-6);
+  for (const c of st.changes) { near(c.head, 2, 1e-6); near(c.rest, 2, 1e-6); }
+  assert.match(changeText(st), /nicht eindeutig/); assert.equal(swingState(st.swing), 'flat');
 });

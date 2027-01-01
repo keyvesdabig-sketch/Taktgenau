@@ -2,6 +2,13 @@
 
 Was als Nächstes kommen kann. Der aktuelle Stand steht in `PROGRESS.md`.
 
+## Möglich: Swing, Stufe 2
+
+- [ ] Eigener Swing: kein festes Ziel, gewertet wird, wie konstant das eigene Verhältnis bleibt. Erst entscheiden, wenn es Messwerte aus echtem Spiel gibt.
+- [ ] Gerade und geswingte Achtel im Wechsel
+- [ ] Swing-Sechzehntel
+- [ ] Ride-Muster („ding, ding-da-ding“). Braucht Pausen im Raster und ist deshalb der größte Umbau.
+
 ## Geplant: Drums
 
 Voraussetzung ist erfüllt: Tastatur, Maus und Mikrofon sind als Eingabe eingebaut.

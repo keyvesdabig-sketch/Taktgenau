@@ -8,6 +8,7 @@ Ein Rhythmustrainer für den Browser. Du spielst zum Klick, und Taktgenau misst 
 
 - **Rhythmus üben:** Viertel bis 32stel, auch Triolen, Quintolen, Sextolen und Septolen, bei 30 bis 240 BPM im 4/4-Takt
 - **Notenwerte wechseln:** zwei Werte im Wechsel, zum Beispiel je 1 Takt Achtel und Triolen, als Pyramide von Vierteln bis Sechzehnteln und zurück oder in zufälliger Folge, auch am Klavier und mit steigendem Tempo. Die Auswertung zeigt, ob der erste Schlag nach dem Wechsel sitzt.
+- **Swing:** Achtel gerade oder im Verhältnis 1,5:1, 2:1 oder 3:1. Der Einzähler lässt den Swing hören, die Auswertung zeigt dein eigenes Verhältnis.
 - **Klavier üben:** Fünftonlage, Tonleiter, Dreiklang und Hanon Nr. 1 in sechs Dur-Tonarten, mit laufenden Noten, Klaviatur und Fingersatz
 - **Klick nach Wahl:** auf jedem Schlag, nur auf 2 und 4 oder mit stillen Takten, in denen du das Tempo selbst halten musst
 - **Steigendes Tempo:** Es wird schneller, sobald du eine Stufe geschafft hast.

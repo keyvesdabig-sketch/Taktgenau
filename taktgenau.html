@@ -273,7 +273,8 @@ canvas { display: block; width: 100%; }
 #timeline { height: 250px; }
 #profile, #fingers, #mixProfiles canvas { height: 230px; }
 #mixProfiles { display: contents; }
-#changeText { font-size: 18px; }
+#changeText, #swingText { font-size: 18px; }
+#swingText { margin-bottom: 14px; }
 #mix .hits :is(th, td) + :is(th, td) { padding-left: 12px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; color: var(--ink2); font-size: 14px; margin-top: 8px; }
 .legend svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; overflow: visible; }
@@ -422,6 +423,7 @@ dd small { white-space: nowrap; font: 400 16px var(--sans); color: var(--ink2); 
             <label class="pick">Notenwert<select id="flow"></select></label>
             <label class="pick" id="n2Row">wechselt mit<select id="n2"></select></label>
             <label class="pick" id="eachRow">Takte je Notenwert<select id="each"></select></label>
+            <label class="pick" id="swingRow">Achtel<select id="swing"></select></label>
           </div>
           <div id="units" role="radiogroup" aria-label="Notenwert"></div>
         </div>
@@ -672,9 +674,11 @@ dd small { white-space: nowrap; font: 400 16px var(--sans); color: var(--ink2); 
       <div id="ladderTile"><b id="kTop"></b><span id="kTopLabel"></span></div>
       <div id="scoreTile"><b id="kScore"></b><span id="kScoreLabel"></span></div>
       <div class="game"><b id="kRate"></b><span id="kRateLabel"></span></div>
+      <div id="swingTile"><b id="kSwing"></b><span id="kSwingLabel"></span></div>
       <div id="driftTile"><b id="kDrift"></b><span id="kDriftLabel"></span></div>
       <div class="game"><b id="kBest"></b><span>beste Serie</span></div>
     </div>
+    <p id="swingText"></p>
     <div id="mix">
       <p id="changeText"></p>
       <div class="lower">
@@ -713,6 +717,7 @@ dd small { white-space: nowrap; font: 400 16px var(--sans); color: var(--ink2); 
             <div><dt>Gleichmäßig</dt><dd id="kEven"></dd></div>
             <div><dt>Ausgelassen</dt><dd id="kMiss"></dd></div>
             <div><dt>Zusätzlich</dt><dd id="kExtra"></dd></div>
+            <div id="swingSdRow"><dt>Schwankung der zweiten Achtel</dt><dd id="kSwingSd"></dd></div>
             <div id="wrongRow"><dt>Falsche Töne</dt><dd id="kWrong"></dd></div>
           </dl>
         </div>
@@ -770,6 +775,10 @@ function roundPlan(flow, bars, random = Math.random) {
   if (!bars && units.at(-1) === units[0]) units.push(...units.splice(-2, 1)); // auch beim Wiederholen kein doppelter Wert
   return spread(units.slice(0, blocks), each);
 }
+// Swing: So viel länger als die zweite ist die erste Achtel eines Schlags. 1 heißt gerade.
+const SWINGS = { 1: 'gerade', 1.5: 'Swing 1,5:1, leicht', 2: 'Swing 2:1, wie Triolen', 3: 'Swing 3:1, hart' };
+const ratioText = ratio => `${(Math.round(ratio * 10) / 10).toLocaleString('de-DE')}:1`;
+const swingName = swing => swing > 1 ? 'Swing ' + ratioText(swing) : '';
 const barsText = bars => `${bars} ${bars === 1 ? 'Takt' : 'Takte'}`;
 function flowName(flow) {
   const plan = flowPlan(flow);
@@ -829,7 +838,7 @@ const clickName = click => click === 'backbeat' ? 'Klick auf 2 und 4' : GAPS[cli
 // Zeiten in Sekunden, Abweichungen in ms. Negativ = zu früh.
 // plan: Notenwert je Takt, wenn er wechselt. Das Tempo wechselt dann nur am Taktanfang.
 class Session {
-  constructor({ bpm, n, start, offsetMs = 0, bars = 0, pattern = null, click = 'all', plan = null }) {
+  constructor({ bpm, n, start, offsetMs = 0, bars = 0, pattern = null, click = 'all', plan = null, swing = 1 }) {
     Object.assign(this, { bpm, n: plan ? plan[0] : n, start, offsetMs, bars, pattern, click });
     this.mixed = !!plan;
     this.plan = plan ?? [n];
@@ -837,8 +846,13 @@ class Session {
     for (const m of this.plan) this.starts.push(this.starts.at(-1) + BEATS * m);
     this.cycle = this.starts.pop();
     this.limit = bars ? this.barStart(bars) : Infinity; // Anzahl Ziele einer festen Runde
-    this.step = 60 / bpm / Math.max(...this.plan); // kürzester Notenabstand
-    this.segs = [{ k: 0, bar: 0, t: start, bpm, step: this.step }]; // Abschnitte mit gleichem Tempo, step ist der kürzeste Notenabstand
+    this.swung = swing > 1 && this.plan.includes(2);
+    this.swing = this.swung ? swing : 1;
+    this.long = this.swing / (this.swing + 1); // Anteil der ersten Achtel am Schlag
+    const widths = this.plan.map(m => this.width(m));
+    this.narrow = Math.min(...widths); this.wide = Math.max(...widths); // kürzester und längster Notenwert in Schlägen
+    this.step = 60 / bpm * this.narrow; // kürzester Notenabstand
+    this.segs = [{ k: 0, bar: 0, t: start, bpm, step: 60 / bpm / Math.max(...this.plan) }]; // Abschnitte mit gleichem Tempo, step ist der Abstand ohne Swing
     this.positions = n === 1 ? BEATS : n;
     this.hits = new Map();   // Rasterindex -> Abweichung
     this.wrong = new Map();  // Rasterindex -> gespielter falscher Ton
@@ -863,14 +877,27 @@ class Session {
   positionIn(k) { const bar = this.barOf(k); return (k - this.barStart(bar)) % this.nAt(bar); } // Stelle im Schlag
   barSeg(bar) {
     const from = this.segs.findLast(s => s.bar <= bar), beat = 60 / from.bpm;
-    return { k: this.barStart(bar), t: from.t + (bar - from.bar) * BEATS * beat, bpm: from.bpm, step: beat / this.nAt(bar) };
+    return { k: this.barStart(bar), t: from.t + (bar - from.bar) * BEATS * beat, bpm: from.bpm, step: beat / this.nAt(bar), n: this.nAt(bar) };
+  }
+  // Kürzester Abstand eines Notenwerts in Schlägen
+  width(n) { return this.swung && n === 2 ? 1 - this.long : 1 / n; }
+  // Swing verschiebt die zweite Achtel. x zählt Achtel ab Taktanfang, das Ergebnis ebenfalls, aber in gleich langer Zeit. Dazwischen verläuft es gerade.
+  bend(x, n) {
+    if (!this.swung || n !== 2) return x;
+    const beat = Math.floor(x / 2) * 2, u = x - beat;
+    return beat + 2 * (u < 1 ? u * this.long : this.long + (u - 1) * (1 - this.long));
+  }
+  unbend(x, n) {
+    if (!this.swung || n !== 2) return x;
+    const beat = Math.floor(x / 2) * 2, u = (x - beat) / 2;
+    return beat + (u < this.long ? u / this.long : 1 + (u - this.long) / (1 - this.long));
   }
   seg(k) { return this.mixed ? this.barSeg(Math.max(0, this.barOf(k))) : this.segs.findLast(s => s.k <= k) ?? this.segs[0]; }
-  time(k) { const s = this.seg(k); return s.t + (k - s.k) * s.step; }
+  time(k) { const s = this.seg(k); return s.t + this.bend(k - s.k, s.n ?? this.n) * s.step; }
   indexAt(t) {
     let s = this.segs.findLast(s => s.t <= t) ?? this.segs[0];
     if (this.mixed) s = this.barSeg(s.bar + Math.max(0, Math.floor((t - s.t) * s.bpm / 60 / BEATS)));
-    return s.k + (t - s.t) / s.step;
+    return s.k + this.unbend((t - s.t) / s.step, s.n ?? this.n);
   }
   // Neues Tempo ab Rasterpunkt k, der noch in der Zukunft liegen muss.
   setTempo(k, bpm) {
@@ -878,21 +905,28 @@ class Session {
   }
   // Abstand zur näheren Nachbarnote. Am Taktanfang kann das die letzte Note des vorigen Notenwerts sein.
   gap(k) {
+    if (this.swung) return Math.min(this.time(k + 1) - this.time(k), this.time(k) - this.time(k - 1));
     const { step } = this.seg(k), bar = this.mixed ? this.barOf(k) : 0;
     return bar > 0 && k === this.barStart(bar) ? Math.min(step, this.barSeg(bar - 1).step) : step;
   }
   tolerance(tolMs, k = 0) { return Math.min(tolMs, this.gap(k) * 250); }
   // So lange (s) kann ein Anschlag nach seinem Rasterpunkt noch eintreffen: Zustellung plus Latenz der Eingabe.
   get late() { return 0.05 + Math.max(0, this.offsetMs) / 1000; }
+  isSecond(k) { return this.swung && this.nAt(this.barOf(k)) === 2 && this.positionIn(k) === 1; } // zweite Achtel im Swing
+  // Anschläge, aus denen sich die Lage zum Klick ergibt. Im Swing ohne die zweite Achtel, sonst verschöbe ein anderes Verhältnis die Lage.
+  placed(keys) {
+    const beats = this.swung ? keys.filter(k => !this.isSecond(k)) : keys;
+    return beats.length ? beats : keys;
+  }
   target(k) { return this.pattern?.[k % this.pattern.length]; }
   // Median der letzten Anschläge außer k. Begrenzt, weil die Zuordnung zum Raster sonst nicht mehr eindeutig ist.
   place(k) {
-    const last = this.order.slice(-PLACE_WINDOW).filter(i => i !== k).map(i => this.hits.get(i));
+    const last = this.placed(this.order).slice(-PLACE_WINDOW).filter(i => i !== k).map(i => this.hits.get(i));
     return last.length ? this.clampPlace(median(last)) : 0;
   }
-  clampPlace(ms) { const max = this.segs.at(-1).step * 350; return clamp(ms, -max, max); }
+  clampPlace(ms) { const max = 60 / this.segs.at(-1).bpm * this.narrow * 350; return clamp(ms, -max, max); }
   // Die ersten Anschläge werden an ihrem gemeinsamen Median gemessen.
-  center(k) { return this.centers.get(k) ?? this.clampPlace(median(this.order.slice(0, this.warm).map(i => this.hits.get(i)))); }
+  center(k) { return this.centers.get(k) ?? this.clampPlace(median(this.placed(this.order.slice(0, this.warm)).map(i => this.hits.get(i)))); }
   even(k, tolMs) { return Math.abs(this.hits.get(k) - this.center(k)) <= this.tolerance(tolMs, k); }
   // Treffer: nah am Klick und, falls Töne vorgegeben sind, die richtige Taste.
   good(k, tolMs) {
@@ -939,7 +973,11 @@ class Session {
     for (const { k, dev, t } of strokes) {
       const gap = Math.floor(this.barOf(k) / (on + off)), pts = gaps.get(gap) || [], step = this.seg(k).step;
       let d = dev / 1000;
-      if (pts.length) d -= Math.round((d - median(pts.slice(-3).map(p => p[1]))) / step) * step;
+      if (pts.length) {
+        const ref = median(pts.slice(-3).map(p => p[1]));
+        if (this.swung) d = Array.from({ length: 17 }, (_, i) => t - this.time(k + i - 8)).reduce((a, b) => Math.abs(b - ref) < Math.abs(a - ref) ? b : a);
+        else d -= Math.round((d - ref) / step) * step;
+      }
       gaps.set(gap, [...pts, [t - d, d]]);
     }
     let sxx = 0, sxy = 0, syy = 0, df = -1;
@@ -962,7 +1000,8 @@ class Session {
   stats(tolMs) {
     const devs = [...this.hits.values()];
     if (!devs.length) return null;
-    const end = this.segs.at(-1), tol = Math.min(tolMs, 250 * 60 / this.bpm / Math.min(...this.plan));
+    const end = this.segs.at(-1), tol = Math.min(tolMs, 250 * 60 / this.bpm * this.wide);
+    const swing = this.swung ? this.swingStats() : null;
     const expected = this.last - this.first + 1;
     const groups = Array.from({ length: this.positions }, () => []);
     const fingers = this.pattern ? Array.from({ length: 5 }, () => []) : [];
@@ -975,20 +1014,45 @@ class Session {
     }
     const sd = stdev(devs), profile = positionProfile;
     return {
-      count: devs.length, expected, tol, tolMin: Math.min(tol, end.step * 250), mean: mean(devs), sd,
+      count: devs.length, expected, tol, tolMin: Math.min(tol, 250 * 60 / end.bpm * this.narrow), mean: mean(this.placed([...this.hits.keys()]).map(k => this.hits.get(k))), sd,
       acc: median(devs.map(Math.abs)), // Genauigkeit: typischer Abstand zum Klick
       missed: expected - devs.length, extra: this.extras.length, wrong: this.wrong.size,
       rate: good / expected, even: even / devs.length,
-      // Gleichverteilte Anschläge ergäben 0,29 Rasterschritte Streuung.
-      unreliable: devs.length >= 8 && (this.mixed ? stdev([...this.hits].map(([k, d]) => d / this.seg(k).step)) : sd / Math.min(this.step, end.step)) > 220,
+      // Gleichverteilte Anschläge ergäben 0,29 Rasterschritte Streuung. Ein anderes Swing-Verhältnis ist keine Streuung, deshalb zählt dort jede Achtel für sich.
+      unreliable: devs.length >= 8 && (this.mixed || this.swung ? this.looseness() : sd / Math.min(this.segs[0].step, end.step)) > 220,
       profile: this.mixed ? [] : profile(groups), fingers: profile(fingers),
+      ...(swing ? { swing } : {}),
       ...(this.mixed ? { values: this.valueStats(tolMs), changes: this.changeStats(tolMs) } : {}),
+    };
+  }
+  // Streuung in Tausendsteln des Notenabstands
+  looseness() {
+    const second = k => this.swung && this.nAt(this.barOf(k)) === 2 ? this.positionIn(k) : 2, groups = [[], [], []];
+    for (const [k, d] of this.hits) groups[second(k)].push(d / this.seg(k).step);
+    if (!this.swung) return stdev(groups[2]);
+    return stdev(groups.flatMap(g => { const m = g.length ? mean(g) : 0; return g.map(x => x - m); }));
+  }
+  // Das gespielte Verhältnis aus den eigenen Abständen: Schlag, zweite Achtel, nächster Schlag. Die Lage zum Klick spielt keine Rolle.
+  // early: so viel (ms) kommt die zweite Achtel im Mittel früher als beim Ziel, sd: ihre Schwankung.
+  swingStats() {
+    const shares = [], beats = [];
+    for (const [k, dev] of this.hits) {
+      if (this.nAt(this.barOf(k)) !== 2 || this.positionIn(k) || !this.hits.has(k + 1) || !this.hits.has(k + 2)) continue;
+      const a = this.time(k) + dev / 1000, b = this.time(k + 1) + this.hits.get(k + 1) / 1000, c = this.time(k + 2) + this.hits.get(k + 2) / 1000;
+      if (!(a < b && b < c)) continue;
+      shares.push((b - a) / (c - a)); beats.push(60000 / this.seg(k).bpm);
+    }
+    if (!shares.length) return { target: this.swing, count: 0, ratio: null, early: 0, sd: 0 };
+    const share = mean(shares);
+    return {
+      target: this.swing, count: shares.length, ratio: share / (1 - share),
+      early: mean(shares.map((x, i) => (this.long - x) * beats[i])), sd: stdev(shares.map((x, i) => (x - share) * beats[i])),
     };
   }
   // Treffer und Abweichungen zwischen zwei Rasterpunkten, ohne to
   part(from, to, tolMs) {
     const ks = Array.from({ length: to - from }, (_, i) => from + i), hit = ks.filter(k => this.hits.has(k));
-    return { ks, hit, devs: hit.map(k => this.hits.get(k)), good: ks.filter(k => this.good(k, tolMs)).length };
+    return { ks, hit, devs: hit.map(k => this.hits.get(k)), place: this.placed(hit).map(k => this.hits.get(k)), good: ks.filter(k => this.good(k, tolMs)).length };
   }
   // Wechselnde Notenwerte: Werte je Notenwert
   valueStats(tolMs) {
@@ -999,9 +1063,9 @@ class Session {
       for (const p of parts) p.hit.forEach((k, i) => groups[this.positionIn(k)].push(p.devs[i]));
       const devs = parts.flatMap(p => p.devs), expected = parts.reduce((sum, p) => sum + p.ks.length, 0);
       return {
-        n, expected, count: devs.length, mean: devs.length ? mean(devs) : null, sd: stdev(devs),
+        n, expected, count: devs.length, mean: devs.length ? mean(parts.flatMap(p => p.place)) : null, sd: stdev(devs),
         rate: expected ? parts.reduce((sum, p) => sum + p.good, 0) / expected : null,
-        tol: Math.min(tolMs, 250 * 60 / this.bpm / n), profile: positionProfile(groups),
+        tol: Math.min(tolMs, 250 * 60 / this.bpm * this.width(n)), profile: positionProfile(groups),
       };
     });
   }
@@ -1015,14 +1079,40 @@ class Session {
       const c = found.get(from + '-' + to) ?? { from, to, count: 0, head: [], rest: [], good: 0, notes: 0, diffs: [] };
       found.set(from + '-' + to, c);
       c.count++; c.good += head.good; c.notes += to;
-      c.head.push(...head.devs); c.rest.push(...rest.devs);
-      if (head.devs.length && rest.devs.length) c.diffs.push(mean(head.devs) - mean(rest.devs));
+      c.head.push(...head.place); c.rest.push(...rest.place);
+      if (head.place.length && rest.place.length) c.diffs.push(mean(head.place) - mean(rest.place));
     }
     return [...found.values()].map(({ from, to, count, head, rest, good, notes, diffs }) =>
       ({ from, to, count, diffs, head: head.length ? mean(head) : null, rest: rest.length ? mean(rest) : null, rate: good / notes }));
   }
 }
 function positionProfile(groups) { return groups.map(g => g.length ? { mean: mean(g), sd: stdev(g), count: g.length } : null); }
+
+// 'flat' (zu gerade), 'sharp' (zu stark), 'on', 'loose' (Abweichung nicht klar über der Streuung) oder 'few'
+const MIN_SWING = 8;
+function swingState({ count, early, sd }) {
+  if (count < MIN_SWING) return 'few';
+  if (Math.abs(early) <= PLACE_ON) return 'on';
+  if (Math.abs(early) <= sd / Math.sqrt(count) * (2 + 3 / (count - 1))) return 'loose';
+  return early > 0 ? 'flat' : 'sharp';
+}
+function swingText(swing) {
+  const is = swing.count ? `${ratioText(swing.ratio)} statt ${ratioText(swing.target)}` : '';
+  return {
+    few: `Für ein Urteil über den Swing braucht es mindestens ${MIN_SWING} vollständige Achtelpaare.`,
+    on: 'Dein Swing trifft das Ziel.',
+    loose: `Dein Swing schwankt noch zu stark für ein klares Urteil (im Mittel ${is}).`,
+    flat: `Dein Swing ist gerader als das Ziel (${is}): Spiel die zweite Achtel später.`,
+    sharp: `Dein Swing ist stärker als das Ziel (${is}): Spiel die zweite Achtel früher.`,
+  }[swingState(swing)];
+}
+// Beim Spielen: Sitzt die zweite Achtel anders als der Schlag? recent: { dev, second, extra }. null, wenn nichts auffällt.
+function swingCue(recent) {
+  const of = second => recent.filter(p => !p.extra && p.second === second).slice(-4).map(p => p.dev), on = of(false), off = of(true);
+  if (on.length < 3 || off.length < 3) return null;
+  const diff = median(off) - median(on);
+  return Math.abs(diff) <= PLACE_FAR ? null : `Spiel die zweite Achtel ${diff < 0 ? 'später' : 'früher'}`;
+}
 
 // Fällt der erste Schlag nach dem Wechsel auf? Zu kürzeren und zu längeren Noten getrennt, jeder Wechsel ist ein Messwert.
 const MIN_CHANGES = 3;
@@ -1095,7 +1185,7 @@ function summarize(st) {
     + (st.even >= 0.85 ? 'gleichmäßig.' : steady ? 'meist gleichmäßig.' : 'noch ungleichmäßig.')];
   const byFinger = st.fingers?.length > 0, groups = byFinger ? st.fingers : st.profile;
   let worst = null;
-  if (groups.length > 1) groups.forEach((p, i) => {
+  if (groups.length > 1 && !st.swing) groups.forEach((p, i) => { // beim Swing sagt das Verhältnis mehr
     if (!p || p.count < 4) return;
     const diff = p.mean - st.mean;
     if (Math.abs(diff) > 5 && Math.abs(diff) > 2 * p.sd / Math.sqrt(p.count) &&
@@ -1146,11 +1236,11 @@ function foldKey(midi, near, { lo, hi }) {
 }
 
 // Was in der Runde passiert, als Zeile über der Vorschau
-function describeTask({ bpm, bars, ladder, inc, click, sub, flow = '' }) {
+function describeTask({ bpm, bars, ladder, inc, click, sub, flow = '', swing = 1 }) {
   const s = bars * BEATS * 60 / bpm;
   const long = ladder ? `ab ${bpm} BPM, +${inc} je geschaffter Stufe` : !bars ? 'endlos, bis Stopp'
     : `${bars} Takte, ` + (s < 90 ? `rund ${Math.round(s)} Sekunden` : `rund ${String(Math.round(s / 30) / 2).replace('.', ',')} Minuten`);
-  return `${flow ? flowText(flow) + ' · ' : ''}${long} · ${clickName(click) || 'Klick auf jedem Schlag'}${sub ? ', mit Unterteilung' : ''}`;
+  return `${flow ? flowText(flow) + ' · ' : ''}${swing > 1 ? swingName(swing) + ' · ' : ''}${long} · ${clickName(click) || 'Klick auf jedem Schlag'}${sub ? ', mit Unterteilung' : ''}`;
 }
 
 const factorFor = streak => streak >= 32 ? 4 : streak >= 16 ? 3 : streak >= 8 ? 2 : 1;
@@ -1158,8 +1248,8 @@ const MIN_NOTES = 16;         // darunter gibt es weder Sterne noch einen Tempov
 const STARS = [70, 85, 95];   // nötige Treffer in Prozent
 const starsFor = rate => STARS.filter(pct => Math.round(rate * 100) >= pct).length;
 
-// Rekorde sind nur bei gleicher Einheit, Tempo, Toleranz, Rundenlänge, Klickart und gleichem Ablauf vergleichbar.
-const recordKey = (n, bpm, tol, bars, exercise, click = 'all', flow = '') => [n, bpm, tol, bars, ...(exercise ? [exercise] : []), ...(click === 'all' ? [] : ['klick ' + click]), ...(flow ? ['ablauf ' + flow] : [])].join('|');
+// Rekorde sind nur bei gleicher Einheit, Tempo, Toleranz, Rundenlänge, Klickart und gleichem Ablauf und Swing vergleichbar.
+const recordKey = (n, bpm, tol, bars, exercise, click = 'all', flow = '', swing = 1) => [n, bpm, tol, bars, ...(exercise ? [exercise] : []), ...(click === 'all' ? [] : ['klick ' + click]), ...(flow ? ['ablauf ' + flow] : []), ...(swing > 1 ? ['swing ' + swing] : [])].join('|');
 function updateRecord(records, key, score) {
   const previous = records[key] || 0, isNew = score > previous;
   if (isNew) records[key] = score;
@@ -1259,6 +1349,8 @@ function suggestTempo(st, bpm, sub = false) {
   const failed = st.expected * (1 - st.rate);
   for (const [count, what] of [[st.missed, 'ausgelassene Noten'], [st.wrong, 'falsche Töne']])
     if (count > failed / 2) return { bpm: slower, text: `Die meisten Fehler sind ${what}. ${calm}` };
+  const swing = st.swing && swingState(st.swing);
+  if (swing === 'flat' || swing === 'sharp') return { bpm, sub, text: `Bleib bei diesem Tempo und achte auf die zweite Achtel.${sub ? ' Mit Unterteilung hörst du, wo sie hingehört.' : ''}` };
   // Wer gleichmäßig neben dem Klick spielt, braucht kein anderes Tempo.
   if (Math.abs(st.mean) > PLACE_ON && (st.even >= 0.85 || Math.abs(st.mean) > st.sd)) return { bpm, text: `Bleib bei diesem Tempo und spiel etwas ${st.mean < 0 ? 'später' : 'früher'}.` };
   const spread = `Die meisten Fehler kommen von der Streuung (± ${Math.round(st.sd)} ms), nicht von der Lage.`;
@@ -1376,10 +1468,10 @@ class StartTaps {
 // ---------- Verlauf ----------
 // Vergleichbar sind Runden mit gleichem Notenwert und Ablauf, gleicher Übung, gleicher Klickart und ähnlichem Tempo.
 const tempoBand = bpm => Math.round(bpm / 10) * 10;
-const historyGroup = e => [e.n, e.ex, e.click, e.flow ?? ''].join('|');
+const historyGroup = e => [e.n, e.ex, e.click, e.flow ?? '', e.swing ?? ''].join('|');
 const comparable = (list, e) => list.filter(x => historyGroup(x) === historyGroup(e) && tempoBand(x.bpm) === tempoBand(e.bpm));
 
-// Eintrag für eine Runde oder null, wenn sie nichts über die Genauigkeit aussagt. meta: { t, n, bpm, bars, click, ex, mode }, bei wechselnden Notenwerten dazu flow
+// Eintrag für eine Runde oder null, wenn sie nichts über die Genauigkeit aussagt. meta: { t, n, bpm, bars, click, ex, mode }, bei wechselnden Notenwerten dazu flow, bei Swing swing
 function historyEntry(st, meta) {
   if (!st || st.unreliable || st.expected < 4 * BEATS * mean(meta.flow ? flowPlan(meta.flow) : [meta.n]) || st.count < st.expected / 2) return null;
   const round = v => Math.round(v * 10) / 10;
@@ -1394,7 +1486,8 @@ function cleanEntry(e) {
   if (e.ex !== '' && !(Object.hasOwn(EXERCISES, type) && Object.hasOwn(KEYS, key) && ['left', 'right'].includes(hand) && e.ex === [type, key, hand].join('-'))) return null;
   if (!['all', 'backbeat'].includes(e.click) && !Object.hasOwn(GAPS, e.click)) return null;
   if (e.flow !== undefined && flowPlan(e.flow)?.[0] !== e.n) return null;
-  return { ...Object.fromEntries(nums.map(f => [f, e[f]])), ...(e.flow ? { flow: e.flow } : {}), ex: e.ex, click: e.click, mode: ['punkte', 'serie'].includes(e.mode) ? e.mode : 'training' };
+  if (e.swing !== undefined && !(e.swing > 1 && Object.hasOwn(SWINGS, e.swing) && (flowPlan(e.flow) ?? [e.n]).includes(2))) return null;
+  return { ...Object.fromEntries(nums.map(f => [f, e[f]])), ...(e.flow ? { flow: e.flow } : {}), ...(e.swing ? { swing: Number(e.swing) } : {}), ex: e.ex, click: e.click, mode: ['punkte', 'serie'].includes(e.mode) ? e.mode : 'training' };
 }
 // Führt zwei Verläufe zusammen. Dieselbe Runde, erkennbar am Zeitpunkt, zählt einmal.
 function mergeHistory(a, b) {
@@ -1583,7 +1676,7 @@ const SOURCES = {
 
 const FLOWS = { same: 'bleibt gleich', pair: 'im Wechsel', pyramid: 'Pyramide', random: 'zufällig' };
 const DEFAULTS = {
-  n: 4, flow: 'same', n2: 3, each: 1, bpm: 80, tol: 20, bars: 8, sub: false, click: 'all', gap: '3+1', ladder: false, inc: 5, mode: '',
+  n: 4, flow: 'same', n2: 3, each: 1, swing: 1, bpm: 80, tol: 20, bars: 8, sub: false, click: 'all', gap: '3+1', ladder: false, inc: 5, mode: '',
   instrument: '', exercise: '', key: 'C', hand: 'right',
   source: 'midi', input: 'all', sens: 0.5, offsets: {}, volume: 0.7, tones: true, records: {},
 };
@@ -1601,6 +1694,7 @@ function loadSettings() {
   s.hasTraining = true;
   delete s.view;
   if (!FLOWS[s.flow]) s.flow = 'same';
+  if (!Object.hasOwn(SWINGS, s.swing)) s.swing = 1;
   if (!flowPlan(`${s.n}-${s.n2}x${s.each}`)) { s.n2 = s.n === 3 ? 2 : 3; s.each = 1; }
   if (!EXERCISES[s.exercise]) s.exercise = Object.keys(EXERCISES)[0];
   return s;
@@ -1619,6 +1713,7 @@ const clickKind = () => settings.click === 'gap' ? settings.gap : settings.click
 // Viertel haben keine Unterteilung, und bei 2 und 4 verriete sie die fehlenden Schläge.
 const canSub = () => (settings.n > 1 || !!roundFlow()) && settings.click !== 'backbeat';
 const roundFlow = () => settings.flow === 'same' ? '' : settings.flow === 'pyramid' ? PYRAMID : settings.flow === 'random' ? `zufall-x${settings.each}` : `${settings.n}-${settings.n2}x${settings.each}`;
+const roundSwing = () => (flowPlan(roundFlow()) ?? [settings.n]).includes(2) ? settings.swing : 1; // nur für Achtel
 const roundN = () => flowPlan(roundFlow())?.[0] ?? settings.n;
 const roundUnit = () => roundFlow() ? flowName(roundFlow()) : unitName(settings.n);
 
@@ -1755,9 +1850,9 @@ function createRun(mode) {
   const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
   const session = new Session({
     bpm, n, bars, start: ctx.currentTime + 0.25 + BEATS * beat, offsetMs: cal ? 0 : getOffset(),
-    pattern: exercise?.notes, plan: roundPlan(flow, bars), click: plain ? clickKind() : check ? CHECK_CLICK : 'all',
+    pattern: exercise?.notes, plan: roundPlan(flow, bars), swing: plain ? roundSwing() : 1, click: plain ? clickKind() : check ? CHECK_CLICK : 'all',
   });
-  const title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [plain ? roundUnit() : unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
+  const title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [plain ? roundUnit() : unitName(n), plain && swingName(roundSwing()), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
   session.flow = flow;
   session.title = [title, flow && flow !== PYRAMID && flowText(flow), clickName(session.click)].filter(Boolean).join(', ');
   return {
@@ -1806,7 +1901,7 @@ function showPlay(hasInput) {
 const roundBars = () => settings.ladder ? 0 : settings.bars;
 const currentExercise = () => settings.instrument === 'klavier' ? buildExercise(settings.exercise, settings.key, settings.hand) : null;
 // Vorsatz, weil Rekorde der früheren Wertung nach Klickabstand nicht vergleichbar sind.
-const recordId = (bpm, bars) => 'k|' + recordKey(roundN(), bpm, settings.tol, bars, currentExercise()?.id, clickKind(), roundFlow());
+const recordId = (bpm, bars) => 'k|' + recordKey(roundN(), bpm, settings.tol, bars, currentExercise()?.id, clickKind(), roundFlow(), roundSwing());
 const currentKey = () => recordId(settings.bpm, settings.bars);
 const ladderKey = () => recordId('leiter', 0);
 const beatAt = now => Math.floor(run.session.beatIndex(run.session.indexAt(now))) + BEATS; // zählt ab dem Einzähler
@@ -1824,6 +1919,8 @@ function tick() {
     if (t > ctx.currentTime + 0.3) break;
     if (s.bars && b >= BEATS * (1 + s.bars)) break;
     if (clickOn(s.click, b - BEATS)) playClick(b % BEATS === 0 ? clicks.accent : clicks.beat, t);
+    // Im Einzähler ist zu hören, wo die zweite Achtel hingehört.
+    if (s.swung && b < BEATS) playClick(clicks.sub, t + 60 / s.bpm * s.long);
     if (run.sub && b >= BEATS && !s.silent(k)) for (const sub of ks.slice(1)) playClick(clicks.sub, s.time(sub));
     run.nextBeat++;
   }
@@ -1862,7 +1959,7 @@ function finishRound({ game, session, progress, completed, ladder, exercise }) {
   const top = ladder?.top ? { top: ladder.top, ...(game ? updateRecord(settings.records, ladderKey(), ladder.top) : {}) } : null;
   const score = game ? { score: progress.score, ...(completed ? updateRecord(settings.records, currentKey(), progress.score) : {}) } : null;
   const entry = ladder || session.bars && !completed ? null : historyEntry(st,
-    { t: Date.now(), n: flowPlan(session.flow)?.[0] ?? session.n, bpm: session.bpm, bars: session.bars, click: session.click, ex: exercise?.id ?? '', mode: settings.mode, ...(session.flow && { flow: session.flow }) });
+    { t: Date.now(), n: flowPlan(session.flow)?.[0] ?? session.n, bpm: session.bpm, bars: session.bars, click: session.click, ex: exercise?.id ?? '', mode: settings.mode, ...(session.flow && { flow: session.flow }), ...(roundSwing() > 1 && { swing: roundSwing() }) });
   let trend = '';
   if (entry) {
     trend = trendText(entry, comparable(rounds, entry));
@@ -1880,7 +1977,7 @@ function finishRound({ game, session, progress, completed, ladder, exercise }) {
 const HISTORY_ROWS = 20;
 const MODE_NAMES = { training: 'Training', punkte: 'Punktejagd', serie: 'Treffer in Folge' }; // den letzten gibt es nur noch in alten Runden
 let historyPick = { group: '', band: 0 }, historyBack = 'setup';
-const groupTitle = e => [e.flow ? `${flowName(e.flow)}${e.flow === PYRAMID ? '' : randomEach(e.flow) ? `, je ${barsText(randomEach(e.flow))}` : ` ${flowText(e.flow)}`}` : unitName(e.n), e.ex && buildExercise(...e.ex.split('-')).title, clickName(e.click)].filter(Boolean).join(', ');
+const groupTitle = e => [e.flow ? `${flowName(e.flow)}${e.flow === PYRAMID ? '' : randomEach(e.flow) ? `, je ${barsText(randomEach(e.flow))}` : ` ${flowText(e.flow)}`}` : unitName(e.n), swingName(e.swing), e.ex && buildExercise(...e.ex.split('-')).title, clickName(e.click)].filter(Boolean).join(', ');
 function openHistory(back) {
   historyBack = back;
   const last = rounds.at(-1);
@@ -2119,7 +2216,8 @@ function onSound(t) {
   if (!run || settings.source !== 'sound') return;
   const s = run.session, beat = 60 / s.bpm, early = t - s.offsetMs / 1000 - s.start;
   if (early < -beat / 2) {
-    run.countIn.push((early - Math.round(early / beat) * beat) * 1000);
+    const dev = early - Math.round(early / beat) * beat;
+    if (!s.swung || Math.abs(dev) < beat * 0.2) run.countIn.push(dev * 1000); // ohne die Achtel, die beim Swing mitklingen
     run.leak = isLeak(run.countIn);
     if (run.leak) $('hint').textContent = 'Das Mikrofon hört den Klick. Nutze Kopfhörer.';
   }
@@ -2574,9 +2672,11 @@ function register(t, note) {
   run.cal?.add(r);
   const result = run.progress?.hit(r);
   if (run.lane) onResult(r, result);
-  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok: result?.hit });
+  run.recent.push({ dev: r.dev, extra: r.extra, at: performance.now(), ok: result?.hit, second: eighths(r.k) ? run.session.isSecond(r.k) : undefined });
   if (run.recent.length > 12) run.recent.shift();
 }
+
+const eighths = k => run.session.swung && run.session.nAt(run.session.barOf(k)) === 2; // geswingte Achtel an dieser Stelle?
 
 // Vor dem Einsatz und bei Akkordtönen bleibt die Taste neutral.
 function showPress(note, r) {
@@ -2673,11 +2773,12 @@ function updateCue(now) {
     run.cue = null; run.recent.length = 0;
     return setCue('', 'Klick pausiert: halte das Tempo');
   }
-  const target = cuePlace(run.recent, s.nAt(s.barOf(s.indexAt(now))));
+  // Beim Swing zeigt die Skala die Lage der Schläge. Die zweite Achtel bekommt einen eigenen Rat.
+  const target = cuePlace(s.swung ? run.recent.filter(p => !p.second) : run.recent, s.nAt(s.barOf(s.indexAt(now))));
   if (target === null) { run.cue = null; return setCue('', ''); }
   run.cue = run.cue === null ? target : run.cue + (target - run.cue) * (1 - Math.exp((run.cueDrawn - t) / 150)); // unabhängig von der Bildrate
   run.cueDrawn = t;
-  const { state, text } = placeCue(run.cue);
+  const swing = eighths(s.indexAt(now)) && swingCue(run.recent), { state, text } = swing ? { state: 'near', text: swing } : placeCue(run.cue);
   // Der Text wechselt höchstens alle 0,8 Sekunden, sonst flackert er an den Grenzen.
   if (text === $('cue').textContent || t - run.cueAt < 800) return;
   run.cueAt = t;
@@ -2763,7 +2864,7 @@ function strayHits(from, to) {
 function drawRhythmLane(g, w, top, laneH, now, seconds) {
   const s = run.session, t = performance.now();
   const speed = w / seconds, nowX = w / 3, X = time => nowX + (time - now) * speed;
-  const step = (s.mixed ? run.viewBeat / Math.max(...s.plan) : s.seg(s.indexAt(now)).step) * speed, S = Math.min(22, laneH / 8, step / 1.5); // Größe wie der Linienabstand im Notensystem
+  const step = (s.mixed || s.swung ? run.viewBeat * s.narrow : s.seg(s.indexAt(now)).step) * speed, S = Math.min(22, laneH / 8, step / 1.5); // Größe wie der Linienabstand im Notensystem
   const y = top + laneH * 0.62, bandTop = y - 1.6 * S, bandH = 3.2 * S;
   const beams = Math.max(...s.plan.map(n => notation(n).beams)), end = y - Math.max(40, S * (3.2 + Math.max(0, beams - 1) * 0.6));
   const [b0, b1] = visibleBeats(now - nowX / speed, now + (w - nowX) / speed), from = s.beatStart(b0), to = s.beatStart(b1 + 1);
@@ -2808,7 +2909,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
   const edge = w < 700 ? 0 : 40, keysW = w < 700 ? 0 : 100, W = w - keysW - edge, speed = W / seconds, base = notes[0].staff - staffPos(notes[0], hand);
   const ext = run.extent;
   // Der Linienabstand richtet sich nach der Höhe und danach, wie dicht die Noten stehen.
-  const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat / Math.max(...s.plan) * speed / 1.35));
+  const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat * s.narrow * speed / 1.35));
   const line0 = top + laneH / 2 - (ext.top + ext.bottom) / 2 * S; // oberste Notenlinie
   const Y = pos => line0 + (4 - pos / 2) * S;
   const signs = keySignature(key, hand), clefW = (4.4 + signs.length * 1.1) * S;
@@ -3033,9 +3134,21 @@ function drawGlyph(g, glyph, x, y, S, color) {
   g.restore();
 }
 
+// Swing-Zeichen: zwei Achtel klingen wie Triole aus Viertel und Achtel (2:1) oder wie punktierte Achtel und Sechzehntel (3:1). Für andere Verhältnisse steht nur das Wort.
+function swingSign(x, y, swing) {
+  const text = (x, t) => svgText(x, y + 3, 17, t, 'finger');
+  if (swing !== 2 && swing !== 3) return `<text x="${x}" y="${y + 3}" font-size="17" fill="currentColor" class="finger">${swingName(swing)}</text>`;
+  const s = 5, top = y - s * 3.2, stem = x => x + s * 0.55, pair = noteGroup([x + 4, x + 20], [y, y], 2, s, true).out;
+  const [a, b] = [x + 50, x + 70], head = x => `<ellipse cx="${x}" cy="${y}" rx="${s * 0.62}" ry="${s * 0.43}" transform="rotate(-20 ${x} ${y})" fill="currentColor"/>` + svgLine(stem(x), y, stem(x), top, 1);
+  let out = pair + text(x + 36, '=') + head(a) + head(b);
+  if (swing === 2) out += `<path d="M${stem(b)} ${top}q1 4 5 6q2 3 0 6" fill="none" stroke="currentColor" stroke-width="1.3"/>` + svgText((a + b) / 2 + 2, top - 1, 10, 3);
+  else out += svgLine(stem(a), top + 1, stem(b), top + 1, 2.2) + svgLine(stem(b) - 6, top + 4.6, stem(b), top + 4.6, 2.2) + `<circle cx="${a + 6}" cy="${y - 1}" r="1.2" fill="currentColor"/>`;
+  return out + text(x + 108, 'Swing');
+}
+
 // Mit Tönen als Notenzeile, ohne als Rhythmus auf einer Linie.
 // bars: Notenwert je Takt. tight rückt die Noten zusammen, wenn mehrere Notenwerte nebeneinander stehen.
-function staffSvg(exercise, bars, tight) {
+function staffSvg(exercise, bars, tight, swing) {
   const S = 10, hand = exercise?.hand;
   const y = p => 40 - p * S / 2;
   let x = 8, body = '', top = 0, bottom = 40;
@@ -3078,6 +3191,7 @@ function staffSvg(exercise, bars, tight) {
     for (const [fx, f] of fingers) body += svgText(fx, fy, 14, f, 'finger');
     if (hand === 'left') bottom += 20; else top -= 20;
   }
+  if (swing > 1) { top -= 34; body += swingSign(8, top + 26, swing); }
   top -= 3; bottom += 3;
   return `<svg viewBox="0 ${top} ${w} ${bottom - top}" style="width:min(100%,${Math.round(w * 2.2)}px);min-width:${Math.round(w * 0.7)}px" role="img" aria-label="${exercise ? 'Beginn der Übung als Noten' : bars.length > 1 ? 'Je ein Takt der wechselnden Notenwerte' : 'Rhythmus eines Takts'}">${lines}${body}</svg>`;
 }
@@ -3085,9 +3199,9 @@ function staffSvg(exercise, bars, tight) {
 function renderTask() {
   const exercise = currentExercise();
   $('taskTitle').textContent = exercise?.title ?? roundUnit();
-  $('taskText').textContent = (exercise ? roundUnit() + ', ' : '') + describeTask({ ...settings, bars: roundBars(), click: clickKind(), sub: settings.sub && canSub(), flow: roundFlow() });
+  $('taskText').textContent = (exercise ? roundUnit() + ', ' : '') + describeTask({ ...settings, bars: roundBars(), click: clickKind(), sub: settings.sub && canSub(), flow: roundFlow(), swing: roundSwing() });
   const flow = flowPlan(roundFlow());
-  $('staff').innerHTML = staffSvg(exercise, flow ? [...new Set(flow)] : Array(exercise?.type === 'hanon' ? 2 : 1).fill(settings.n), !!flow);
+  $('staff').innerHTML = staffSvg(exercise, flow ? [...new Set(flow)] : Array(exercise?.type === 'hanon' ? 2 : 1).fill(settings.n), !!flow, roundSwing());
   $('taskKeys').hidden = !exercise;
   $('sub').disabled = !canSub();
   if (exercise && !$('setup').hidden) drawKeys('taskKeys', keyboardRange(exercise.notes), new Map(exercise.notes.map(q => [q.midi, q.name])));
@@ -3257,6 +3371,14 @@ function renderReview() {
   $('again').classList.toggle('primary', $('nextTempo').hidden);
   $('readout').textContent = '';
   $('profileTitle').textContent = session.n === 1 ? 'Profil pro Schlag' : 'Profil pro Position im Schlag';
+  const { swing } = st;
+  $('swingTile').hidden = $('swingText').hidden = $('swingSdRow').hidden = !swing;
+  if (swing) {
+    $('kSwing').textContent = swing.count ? ratioText(swing.ratio) : '–';
+    $('kSwingLabel').textContent = `dein Swing, Ziel ${ratioText(swing.target)}`;
+    $('swingText').textContent = st.unreliable ? '' : swingText(swing);
+    setKpi('kSwingSd', '± ' + Math.round(swing.sd), 'ms');
+  }
   renderMix();
   drawReview();
 }
@@ -3452,6 +3574,7 @@ choose('n2', UNITS.map(u => [u.n, u.name]), settings.n2, v => {
   settings.n2 = v;
 });
 choose('each', BARS_EACH.map(v => [v, barsText(v)]), settings.each, v => { settings.each = v; });
+choose('swing', Object.entries(SWINGS).map(([v, text]) => [+v, text]).sort((a, b) => a[0] - b[0]), settings.swing, v => { settings.swing = v; });
 choose('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bars, v => { settings.bars = v; });
 choose('click', [['all', 'jeder Schlag'], ['backbeat', '2 und 4'], ...Object.entries(GAPS)], clickKind(), v => {
   if (GAPS[v]) { settings.click = 'gap'; settings.gap = v; } else settings.click = v;
@@ -3477,6 +3600,7 @@ function showSetup() {
   $('n2Row').hidden = settings.flow !== 'pair';
   $('eachRow').hidden = !['pair', 'random'].includes(settings.flow);
   $('units').hidden = ['pyramid', 'random'].includes(settings.flow);
+  $('swingRow').hidden = !(flowPlan(roundFlow()) ?? [settings.n]).includes(2);
   $('n2').selectedIndex = UNITS.findIndex(u => u.n === settings.n2);
   for (const input of $('units').querySelectorAll('input')) input.checked = +input.value === settings.n;
   $('pianoRow').hidden = !piano;

@@ -33,6 +33,8 @@ Alle Anschläge und Klicks werden in hörbarer Audiozeit (Sekunden) verglichen. 
 
 Der Notenwert kann je Takt wechseln (`plan` der `Session`, aus `roundPlan(flow, bars)`; `flowPlan(flow)` liefert ohne Zufall die beteiligten Werte). Takt, Schlag und Stelle im Schlag deshalb nie aus `n` rechnen, sondern mit `barOf()`, `barStart()`, `beatStart()`, `beatIndex()`, `beatKeys()` und `positionIn()`. Notenwert und Tempo (`setTempo()`) können gleichzeitig wechseln, das Tempo nur am Taktanfang.
 
+Im Swing (`swing` der `Session`, wirkt nur auf Achtel, `swung`) sind die Notenabstände ungleich. Zeiten und Rasterstellen deshalb nur mit `time()` und `indexAt()` umrechnen, Abstände mit `gap()`, nie mit `k * step`. Die Lage zum Klick kommt aus `placed()`, also ohne die zweite Achtel.
+
 ### Ablauf einer Runde
 
 - `start(mode)` mit `play`, `cal` (Kalibrierung ohne Mikrofon) oder `check` (Prüfrunde) ruft `createRun()`. Das globale `run` ist die laufende Übung, `shown` die ausgewertete Runde.
