@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -688,4 +688,91 @@ test('Tempobezeichnung wechselt genau an den Grenzen', () => {
   const names = [[30, 'Largo'], [59, 'Largo'], [60, 'Larghetto'], [66, 'Adagio'], [75, 'Adagio'], [76, 'Andante'], [107, 'Andante'],
     [108, 'Moderato'], [119, 'Moderato'], [120, 'Allegro'], [167, 'Allegro'], [168, 'Presto'], [199, 'Presto'], [200, 'Prestissimo'], [240, 'Prestissimo']];
   for (const [bpm, name] of names) assert.equal(tempoName(bpm), name, `${bpm} BPM`);
+});
+
+const mixed = (flow, o = {}) => new Session({ bpm: 120, start: 10, bars: 8, plan: flowPlan(flow), ...o });
+
+test('Wechselnde Notenwerte: Ablauf lesen, Unbekanntes ablehnen', () => {
+  assert.deepEqual(flowPlan('2-3x2'), [2, 2, 3, 3]);
+  assert.equal(flowPlan('pyramide').length, 8);
+  for (const bad of ['', '2-2x1', '2-9x1', '2-3x3', 'x', null, {}]) assert.equal(flowPlan(bad), null);
+  assert.equal(flowName('2-3x1'), 'Achtel und Triole');
+  assert.match(describeTask({ bpm: 80, bars: 8, click: 'all', flow: '2-3x1' }), /^im Wechsel, je 1 Takt · 8 Takte/);
+});
+
+test('Wechselnde Notenwerte: Raster, Takte und Schläge passen zusammen', () => {
+  for (const flow of ['2-3x1', '8-1x2', '5-7x4', 'pyramide']) for (const bars of [8, 0]) {
+    const s = mixed(flow, { bars });
+    for (let beat = -4; beat < 80; beat++) {
+      const k = s.beatStart(beat);
+      near(s.time(k), 10 + beat * 0.5); near(s.beatIndex(k), beat);
+      assert.equal(s.barOf(k), Math.floor(beat / 4));
+      if (beat >= 0) assert.equal(s.positionIn(k), 0);
+    }
+    for (let k = -3; k < 200; k++) near(s.indexAt(s.time(k) + 1e-9), k, 1e-4);
+  }
+  assert.equal(mixed('2-3x1').limit, 4 * 8 + 4 * 12);
+});
+
+test('Wechselnde Notenwerte: genaues Spiel trifft alles, auch in der Punktejagd', () => {
+  for (const flow of ['2-3x1', '1-8x1', 'pyramide']) {
+    const s = mixed(flow), p = new Progress(s, 20);
+    for (let k = 0; k < s.limit; k++) { p.advance(s.time(k)); p.hit(s.add(s.time(k))); }
+    p.advance(s.time(s.limit) + 1); s.complete();
+    const st = s.stats(20);
+    assert.equal(st.rate, 1); assert.equal(st.missed, 0); assert.equal(st.extra, 0); assert.equal(st.unreliable, false);
+    assert.equal(p.best, s.limit); assert.ok(p.bars.slice(0, 8).every(b => b.clean));
+    assert.equal(st.values.reduce((sum, v) => sum + v.expected, 0), s.limit);
+  }
+});
+
+test('Wechselnde Notenwerte: an der Grenze gilt der kürzere Abstand', () => {
+  const s = mixed('8-1x1'), k = s.barStart(1); // 32stel: 62,5 ms, Viertel: 500 ms
+  near(s.tolerance(50, k), 62.5 / 4); near(s.tolerance(50, k + 1), 50); near(s.tolerance(50, k - 1), 62.5 / 4);
+  assert.equal(s.add(s.time(k) - 0.015).k, k);
+  assert.equal(s.add(s.time(k) + 0.2).k, k);
+});
+
+test('Wechselnde Notenwerte: Werte je Notenwert und verschobener erster Schlag', () => {
+  const s = mixed('2-3x1');
+  play(s, s.limit, k => { const bar = s.barOf(k); return s.nAt(bar) === 3 ? k - s.barStart(bar) < 3 ? -18 + bar % 4 : 2 : 5; });
+  s.complete();
+  const st = s.stats(20), [eighth, triplet] = st.values, up = st.changes.find(c => c.to === 3);
+  near(eighth.mean, 5); near(eighth.sd, 0); assert.equal(eighth.profile.length, 2); assert.equal(triplet.profile.length, 3);
+  assert.equal(up.count, 4); near(up.rest, 2); near(up.head, -16);
+  assert.equal(st.changes.find(c => c.to === 2).count, 3);
+  assert.match(changeText(st), /von Achtel zu Triole kommt der erste Schlag im Mittel 18 ms früher/);
+  const hard = s.stats(15); // 92 % Treffer, aber der Übergang misslingt
+  assert.match(suggestTempo({ ...hard, rate: 0.92 }, 120).text, /bis auch der Wechsel von Achtel zu Triole sicher ist/);
+  assert.equal(suggestTempo({ ...hard, rate: 0.92, changes: undefined }, 120).bpm, 125);
+});
+
+test('Wechselnde Notenwerte: ohne klaren Unterschied oder mit zu wenigen Wechseln kein Urteil', () => {
+  const even = mixed('2-3x1'); play(even, even.limit, k => k * 7919 % 13 - 6); even.complete();
+  assert.match(changeText(even.stats(20)), /nicht eindeutig/);
+  const few = mixed('2-3x4'); play(few, few.limit); few.complete();
+  assert.match(changeText(few.stats(20)), /mindestens 3 Wechsel/);
+  const pyramid = mixed('pyramide'); play(pyramid, pyramid.limit, k => pyramid.beatIndex(k) % 4 < 1 && pyramid.barOf(k) < 4 ? 15 : 0); pyramid.complete();
+  assert.match(changeText(pyramid.stats(20)), /zu kürzeren Noten kommt der erste Schlag im Mittel 15 ms später/);
+});
+
+test('Wechselnde Notenwerte: abgebrochene Runde und Klick mit Pausen', () => {
+  const s = mixed('2-3x1', { bars: 0, click: '1+1' });
+  for (let k = 3; k < 50; k++) s.add(s.time(k));
+  const st = s.stats(20);
+  assert.equal(st.expected, 47); assert.equal(st.values.reduce((sum, v) => sum + v.expected, 0), 47);
+  assert.equal(s.silent(7), false); assert.equal(s.silent(8), true);
+  assert.equal(s.drift().state, 'held');
+});
+
+test('Wechselnde Notenwerte: eigener Verlauf und eigene Rekorde, alte Daten bleiben gültig', () => {
+  const s = mixed('2-3x1'); play(s, s.limit); s.complete();
+  const e = historyEntry(s.stats(20), meta({ n: 2, flow: '2-3x1' }));
+  assert.equal(cleanEntry(e).flow, '2-3x1');
+  assert.equal('flow' in cleanEntry(entry()), false);
+  assert.equal(comparable([entry({ n: 2, bpm: e.bpm })], e).length, 0);
+  assert.equal(comparable([e], e).length, 1);
+  for (const o of [{ flow: 'x' }, { flow: '3-2x1' }, { flow: '2-3x1', ex: 'scale-G-right' }]) assert.equal(cleanEntry({ ...e, ...o }), null);
+  assert.equal(recordKey(2, 100, 20, 8), '2|100|20|8');
+  assert.equal(recordKey(2, 100, 20, 8, undefined, 'all', '2-3x1'), '2|100|20|8|ablauf 2-3x1');
 });

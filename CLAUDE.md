@@ -29,6 +29,10 @@ Auf Stilregeln, eingebettete Schrift (sehr lange base64-Zeilen, beim Lesen und S
 
 Alle Anschläge und Klicks werden in hörbarer Audiozeit (Sekunden) verglichen. `sampleClock()` schätzt laufend den Abstand zwischen `performance.now()` und der Uhr des `AudioContext`, `toAudio(ms)` rechnet um. Der Versatz je Eingabe (`settings.offsets`, in ms) geht als `offsetMs` in die `Session`. Abweichungen sind in ms, negativ heißt zu früh.
 
+### Takte und Notenwerte
+
+Der Notenwert kann je Takt wechseln (`plan` der `Session`, aus `flowPlan(flow)`). Takt, Schlag und Stelle im Schlag deshalb nie aus `n` rechnen, sondern mit `barOf()`, `barStart()`, `beatStart()`, `beatIndex()`, `beatKeys()` und `positionIn()`. Wechselnde Notenwerte und steigendes Tempo schließen sich aus.
+
 ### Ablauf einer Runde
 
 - `start(mode)` mit `play`, `cal` (Kalibrierung ohne Mikrofon) oder `check` (Prüfrunde) ruft `createRun()`. Das globale `run` ist die laufende Übung, `shown` die ausgewertete Runde.
