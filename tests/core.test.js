@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord, tempoName, flowPlan, flowName, changeText, roundPlan, stageBars };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -772,7 +772,59 @@ test('Wechselnde Notenwerte: eigener Verlauf und eigene Rekorde, alte Daten blei
   assert.equal('flow' in cleanEntry(entry()), false);
   assert.equal(comparable([entry({ n: 2, bpm: e.bpm })], e).length, 0);
   assert.equal(comparable([e], e).length, 1);
-  for (const o of [{ flow: 'x' }, { flow: '3-2x1' }, { flow: '2-3x1', ex: 'scale-G-right' }]) assert.equal(cleanEntry({ ...e, ...o }), null);
+  for (const o of [{ flow: 'x' }, { flow: '3-2x1' }, { flow: 'zufall-x1' }]) assert.equal(cleanEntry({ ...e, ...o }), null);
+  assert.equal(cleanEntry({ ...e, ex: 'scale-G-right' }).flow, '2-3x1'); // auch am Klavier
   assert.equal(recordKey(2, 100, 20, 8), '2|100|20|8');
   assert.equal(recordKey(2, 100, 20, 8, undefined, 'all', '2-3x1'), '2|100|20|8|ablauf 2-3x1');
+});
+
+// Wiederholbarer Zufall
+const dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+test('Zufällige Notenwerte: ausgewogen, nie zweimal derselbe, jede Runde anders', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 300; seed++) for (const each of [1, 2, 4]) for (const bars of [8, 16, 0]) {
+    const plan = roundPlan(`zufall-x${each}`, bars, dice(seed)), blocks = plan.filter((_, i) => i % each === 0);
+    assert.equal(plan.length, bars || 64 * each);
+    plan.forEach((n, i) => assert.equal(n, blocks[Math.floor(i / each)]));
+    blocks.forEach((n, i) => { if (i || !bars) assert.notEqual(n, blocks.at(i - 1)); });
+    assert.equal(plan.reduce((a, b) => a + b), plan.length * 2.5); // gleich viele Noten, sonst wären Rekorde nicht vergleichbar
+    if (each === 1 && bars === 8) seen.add(plan.join(''));
+  }
+  assert.ok(seen.size > 100);
+  assert.deepEqual(roundPlan('2-3x1', 8), [2, 3]); assert.equal(roundPlan('', 8), null);
+  assert.equal(flowPlan('zufall-x3'), null); assert.equal(flowName('zufall-x1'), 'Zufällige Notenwerte');
+});
+
+test('Notenwert und Tempo wechseln zusammen: Raster bleibt stetig', () => {
+  const s = mixed('2-3x1', { bars: 0 });
+  s.setTempo(s.barStart(4), 240); s.setTempo(s.barStart(8), 60);
+  near(s.time(s.barStart(4)), 18); near(s.time(s.barStart(8)), 22); near(s.time(s.barStart(9)), 26);
+  near(s.time(s.barStart(5) + 1) - s.time(s.barStart(5)), 0.25 / 3);
+  for (let k = 0; k < 120; k++) { near(s.indexAt(s.time(k) + 1e-9), k, 1e-4); assert.ok(s.time(k + 1) > s.time(k)); }
+  near(s.tolerance(50, s.barStart(8)), 250 * 0.25 / 3); // erste Note nach der schnellen Triole
+  play(s, 120, () => -6);
+  const st = s.stats(20);
+  near(st.mean, -6); assert.equal(st.rate, 1); assert.equal(st.missed, 0);
+});
+
+test('Tempo-Leiter mit wechselnden Notenwerten: eine Stufe ist ein ganzer Durchgang', () => {
+  assert.deepEqual(['', '2-3x1', '2-3x2', '2-3x4', 'pyramide', 'zufall-x1', 'zufall-x4'].map(stageBars), [4, 4, 4, 8, 8, 4, 8]);
+  for (const [flow, size] of [['2-3x1', 4], ['1-8x4', 8], ['pyramide', 8], ['zufall-x1', 4]]) {
+    const s = mixed(flow, { bars: 0, plan: roundPlan(flow, 0, dice(7)), bpm: 80 }), l = new Ladder(s, 20, 5, stageBars(flow));
+    for (let k = 0; k < s.barStart(size * 3); k++) {
+      if (s.seg(k).bpm !== 85) s.add(s.time(k));
+      l.advance(s.time(k) + s.seg(k).step * 0.5 + 0.051); l.advance(s.time(k + 1));
+    }
+    assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [size, 85], [2 * size, 85], [3 * size, 85]]);
+  }
+});
+
+test('Wechselnde Notenwerte am Klavier: die Tonfolge läuft über den Wechsel weiter', () => {
+  const ex = buildExercise('scale', 'C', 'right'), s = mixed('2-3x1', { pattern: ex.notes });
+  for (let k = 0; k < s.limit; k++) s.add(s.time(k), ex.notes[k % ex.notes.length].midi);
+  s.complete();
+  const st = s.stats(20);
+  assert.equal(st.rate, 1); assert.equal(st.wrong, 0); assert.equal(st.fingers.length, 5);
+  assert.equal(st.fingers.reduce((sum, p) => sum + (p?.count ?? 0), 0), s.limit);
 });

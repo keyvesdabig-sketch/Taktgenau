@@ -31,7 +31,7 @@ Alle Anschläge und Klicks werden in hörbarer Audiozeit (Sekunden) verglichen. 
 
 ### Takte und Notenwerte
 
-Der Notenwert kann je Takt wechseln (`plan` der `Session`, aus `flowPlan(flow)`). Takt, Schlag und Stelle im Schlag deshalb nie aus `n` rechnen, sondern mit `barOf()`, `barStart()`, `beatStart()`, `beatIndex()`, `beatKeys()` und `positionIn()`. Wechselnde Notenwerte und steigendes Tempo schließen sich aus.
+Der Notenwert kann je Takt wechseln (`plan` der `Session`, aus `roundPlan(flow, bars)`; `flowPlan(flow)` liefert ohne Zufall die beteiligten Werte). Takt, Schlag und Stelle im Schlag deshalb nie aus `n` rechnen, sondern mit `barOf()`, `barStart()`, `beatStart()`, `beatIndex()`, `beatKeys()` und `positionIn()`. Notenwert und Tempo (`setTempo()`) können gleichzeitig wechseln, das Tempo nur am Taktanfang.
 
 ### Ablauf einer Runde
 

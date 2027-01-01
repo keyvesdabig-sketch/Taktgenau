@@ -2,14 +2,6 @@
 
 Was als Nächstes kommen kann. Der aktuelle Stand steht in `PROGRESS.md`.
 
-## Geplant: Wechselnde Notenwerte, Stufe 2
-
-Stufe 1 (im Wechsel und Pyramide, mit Auswertung der Übergänge) ist eingebaut.
-
-- [ ] Zufällige Reihenfolge
-- [ ] Im Klaviermodus
-- [ ] Steigendes Tempo nach jedem Durchgang
-
 ## Geplant: Drums
 
 Voraussetzung ist erfüllt: Tastatur, Maus und Mikrofon sind als Eingabe eingebaut.

@@ -741,20 +741,41 @@ const UNITS = [
 ];
 const BEATS = 4, MIN_BPM = 30, MAX_BPM = 240;
 const unitName = n => UNITS.find(u => u.n === n).name;
-// Wechselnde Notenwerte: 'pyramide' oder 'Wert-WertxTakte je Wert', zum Beispiel '2-3x1'. Leer heißt gleichbleibend.
-const PYRAMID = 'pyramide', PYRAMID_BARS = [1, 2, 3, 4, 4, 3, 2, 1], BARS_EACH = [1, 2, 4];
-// Notenwert je Takt, der Ablauf wiederholt sich. null bei unbekannter Angabe.
+// Wechselnde Notenwerte: 'pyramide', 'zufall-xTakte je Wert' oder 'Wert-WertxTakte je Wert', zum Beispiel '2-3x1'. Leer heißt gleichbleibend.
+const PYRAMID = 'pyramide', PYRAMID_BARS = [1, 2, 3, 4, 4, 3, 2, 1], BARS_EACH = [1, 2, 4], RANDOM_UNITS = [1, 2, 3, 4];
+const randomEach = flow => +(/^zufall-x([124])$/.exec(flow)?.[1] ?? 0);
+const spread = (units, each) => units.flatMap(n => Array(each).fill(n));
+// Notenwert je Takt, der Ablauf wiederholt sich. null bei unbekannter Angabe. Beim Zufall nur die Auswahl, die Reihenfolge mischt roundPlan().
 function flowPlan(flow) {
   if (flow === PYRAMID) return PYRAMID_BARS;
+  if (randomEach(flow)) return spread(RANDOM_UNITS, randomEach(flow));
   const [, a, b, each] = /^([1-8])-([1-8])x([124])$/.exec(flow) ?? [];
-  return a && a !== b ? [a, b].flatMap(n => Array(+each).fill(+n)) : null;
+  return a && a !== b ? spread([+a, +b], +each) : null;
+}
+// Ablauf einer Runde. Der Zufall reiht gemischte Folgen aller vier Werte aneinander, damit jeder gleich oft vorkommt, nie zweimal hintereinander.
+// Ohne Ende (bars 0) wiederholt er sich nach 64 Wechseln.
+function roundPlan(flow, bars, random = Math.random) {
+  const each = randomEach(flow), blocks = bars ? Math.ceil(bars / each) : 64;
+  if (!each) return flowPlan(flow);
+  const pick = list => list.splice(Math.floor(random() * list.length), 1)[0];
+  // Bei nur zwei Werten ergänzen sie sich (1 und 4, 2 und 3), sonst wären die Runden verschieden lang und Rekorde nicht vergleichbar.
+  if (blocks === 2) { const a = pick([...RANDOM_UNITS]); return spread([a, 5 - a], each); }
+  const units = [];
+  while (units.length < blocks) {
+    const left = [...RANDOM_UNITS], set = [];
+    while (left.length) set.push(pick(left));
+    if (set[0] === units.at(-1)) set.push(set.shift());
+    units.push(...set);
+  }
+  if (!bars && units.at(-1) === units[0]) units.push(...units.splice(-2, 1)); // auch beim Wiederholen kein doppelter Wert
+  return spread(units.slice(0, blocks), each);
 }
 const barsText = bars => `${bars} ${bars === 1 ? 'Takt' : 'Takte'}`;
 function flowName(flow) {
   const plan = flowPlan(flow);
-  return flow === PYRAMID ? 'Pyramide' : `${unitName(plan[0])} und ${unitName(plan.at(-1))}`;
+  return flow === PYRAMID ? 'Pyramide' : randomEach(flow) ? 'Zufällige Notenwerte' : `${unitName(plan[0])} und ${unitName(plan.at(-1))}`;
 }
-const flowText = flow => flow === PYRAMID ? 'Viertel bis Sechzehntel und zurück, je 1 Takt' : `im Wechsel, je ${barsText(flowPlan(flow).length / 2)}`;
+const flowText = flow => flow === PYRAMID ? 'Viertel bis Sechzehntel und zurück, je 1 Takt' : randomEach(flow) ? `Viertel bis Sechzehntel gemischt, je ${barsText(randomEach(flow))}` : `im Wechsel, je ${barsText(flowPlan(flow).length / 2)}`;
 // Tempobezeichnungen, jeweils ab diesem Tempo. Die Grenzen sind Übereinkunft und je nach Metronom etwas anders.
 const TEMPO_NAMES = [
   [200, 'Prestissimo'], [168, 'Presto'], [120, 'Allegro'], [108, 'Moderato'],
@@ -806,7 +827,7 @@ const clickOn = (click, beat) => beat < 0 || (click === 'backbeat' ? beat % 2 ==
 const clickName = click => click === 'backbeat' ? 'Klick auf 2 und 4' : GAPS[click] || '';
 
 // Zeiten in Sekunden, Abweichungen in ms. Negativ = zu früh.
-// plan: Notenwert je Takt, wenn er wechselt. Solche Runden haben immer ein festes Tempo.
+// plan: Notenwert je Takt, wenn er wechselt. Das Tempo wechselt dann nur am Taktanfang.
 class Session {
   constructor({ bpm, n, start, offsetMs = 0, bars = 0, pattern = null, click = 'all', plan = null }) {
     Object.assign(this, { bpm, n: plan ? plan[0] : n, start, offsetMs, bars, pattern, click });
@@ -817,7 +838,7 @@ class Session {
     this.cycle = this.starts.pop();
     this.limit = bars ? this.barStart(bars) : Infinity; // Anzahl Ziele einer festen Runde
     this.step = 60 / bpm / Math.max(...this.plan); // kürzester Notenabstand
-    this.segs = [{ k: 0, t: start, bpm, step: this.step }]; // Abschnitte mit gleichem Tempo
+    this.segs = [{ k: 0, bar: 0, t: start, bpm, step: this.step }]; // Abschnitte mit gleichem Tempo, step ist der kürzeste Notenabstand
     this.positions = n === 1 ? BEATS : n;
     this.hits = new Map();   // Rasterindex -> Abweichung
     this.wrong = new Map();  // Rasterindex -> gespielter falscher Ton
@@ -841,18 +862,19 @@ class Session {
   beatKeys(beat) { const k = this.beatStart(beat); return Array.from({ length: this.nAt(Math.floor(beat / BEATS)) }, (_, i) => k + i); }
   positionIn(k) { const bar = this.barOf(k); return (k - this.barStart(bar)) % this.nAt(bar); } // Stelle im Schlag
   barSeg(bar) {
-    const beat = 60 / this.bpm;
-    return { k: this.barStart(bar), t: this.start + bar * BEATS * beat, bpm: this.bpm, step: beat / this.nAt(bar) };
+    const from = this.segs.findLast(s => s.bar <= bar), beat = 60 / from.bpm;
+    return { k: this.barStart(bar), t: from.t + (bar - from.bar) * BEATS * beat, bpm: from.bpm, step: beat / this.nAt(bar) };
   }
   seg(k) { return this.mixed ? this.barSeg(Math.max(0, this.barOf(k))) : this.segs.findLast(s => s.k <= k) ?? this.segs[0]; }
   time(k) { const s = this.seg(k); return s.t + (k - s.k) * s.step; }
   indexAt(t) {
-    const s = this.mixed ? this.barSeg(Math.max(0, Math.floor((t - this.start) * this.bpm / 60 / BEATS))) : this.segs.findLast(s => s.t <= t) ?? this.segs[0];
+    let s = this.segs.findLast(s => s.t <= t) ?? this.segs[0];
+    if (this.mixed) s = this.barSeg(s.bar + Math.max(0, Math.floor((t - s.t) * s.bpm / 60 / BEATS)));
     return s.k + (t - s.t) / s.step;
   }
   // Neues Tempo ab Rasterpunkt k, der noch in der Zukunft liegen muss.
   setTempo(k, bpm) {
-    if (bpm !== this.segs.at(-1).bpm) this.segs.push({ k, t: this.time(k), bpm, step: 60 / bpm / this.n });
+    if (bpm !== this.segs.at(-1).bpm) this.segs.push({ k, bar: this.barOf(k), t: this.time(k), bpm, step: 60 / bpm / Math.max(...this.plan) });
   }
   // Abstand zur näheren Nachbarnote. Am Taktanfang kann das die letzte Note des vorigen Notenwerts sein.
   gap(k) {
@@ -868,7 +890,7 @@ class Session {
     const last = this.order.slice(-PLACE_WINDOW).filter(i => i !== k).map(i => this.hits.get(i));
     return last.length ? this.clampPlace(median(last)) : 0;
   }
-  clampPlace(ms) { const max = (this.mixed ? this.step : this.segs.at(-1).step) * 350; return clamp(ms, -max, max); }
+  clampPlace(ms) { const max = this.segs.at(-1).step * 350; return clamp(ms, -max, max); }
   // Die ersten Anschläge werden an ihrem gemeinsamen Median gemessen.
   center(k) { return this.centers.get(k) ?? this.clampPlace(median(this.order.slice(0, this.warm).map(i => this.hits.get(i)))); }
   even(k, tolMs) { return Math.abs(this.hits.get(k) - this.center(k)) <= this.tolerance(tolMs, k); }
@@ -940,7 +962,7 @@ class Session {
   stats(tolMs) {
     const devs = [...this.hits.values()];
     if (!devs.length) return null;
-    const end = this.segs.at(-1), tol = Math.min(tolMs, this.mixed ? 250 * 60 / this.bpm / Math.min(...this.plan) : this.step * 250);
+    const end = this.segs.at(-1), tol = Math.min(tolMs, 250 * 60 / this.bpm / Math.min(...this.plan));
     const expected = this.last - this.first + 1;
     const groups = Array.from({ length: this.positions }, () => []);
     const fingers = this.pattern ? Array.from({ length: 5 }, () => []) : [];
@@ -953,7 +975,7 @@ class Session {
     }
     const sd = stdev(devs), profile = positionProfile;
     return {
-      count: devs.length, expected, tol, tolMin: Math.min(tol, (this.mixed ? this.step : end.step) * 250), mean: mean(devs), sd,
+      count: devs.length, expected, tol, tolMin: Math.min(tol, end.step * 250), mean: mean(devs), sd,
       acc: median(devs.map(Math.abs)), // Genauigkeit: typischer Abstand zum Klick
       missed: expected - devs.length, extra: this.extras.length, wrong: this.wrong.size,
       rate: good / expected, even: even / devs.length,
@@ -1243,11 +1265,13 @@ function suggestTempo(st, bpm, sub = false) {
   return sub && pct >= 70 ? { bpm, sub, text: `${spread} Mit Unterteilung hörst du, wo jede Note hingehört.` } : { bpm: slower, text: `${spread} ${calm}` };
 }
 
-// Tempo-Leiter: Stufen zu 4 Takten. Die ersten 3 zählen, im 4. steht das nächste Tempo fest.
-const STAGE_BARS = 4, STAGE_SCORED = 3, STAGE_RATE = 0.9;
+// Tempo-Leiter: Stufen zu 4 Takten. Die ersten 3 zählen, im letzten steht das nächste Tempo fest.
+// Wechseln die Notenwerte, umfasst eine Stufe ganze Durchgänge oder beim Zufall mindestens einen Wechsel, also bis zu 8 Takte.
+const STAGE_BARS = 4, STAGE_RATE = 0.9;
+const stageBars = flow => flow === PYRAMID || /x4$/.test(flow) ? 8 : STAGE_BARS;
 class Ladder {
-  constructor(session, tolMs, inc) {
-    Object.assign(this, { s: session, tolMs, inc });
+  constructor(session, tolMs, inc, bars = STAGE_BARS) {
+    Object.assign(this, { s: session, tolMs, inc, bars });
     this.stages = [{ bar: 0, bpm: session.bpm }];
   }
   get stage() { return this.stages.at(-1); }
@@ -1256,7 +1280,7 @@ class Ladder {
 
   // Zusätzliche Anschläge zählen mit, sonst käme man mit Dauerfeuer weiter.
   count() {
-    const { s, stage } = this, from = s.barStart(stage.bar), to = s.barStart(stage.bar + STAGE_SCORED);
+    const { s, stage } = this, from = s.barStart(stage.bar), to = s.barStart(stage.bar + this.bars - 1);
     let good = 0;
     for (let k = from; k < to; k++) if (s.good(k, this.tolMs)) good++;
     return { good, total: to - from + s.extras.filter(e => e.k >= from && e.k < to).length };
@@ -1265,12 +1289,12 @@ class Ladder {
 
   // Liefert die Stufe, sobald über sie entschieden ist, sonst null.
   advance(now) {
-    const { s, stage } = this, end = s.barStart(stage.bar + STAGE_BARS);
+    const { s, stage } = this, end = s.barStart(stage.bar + this.bars);
     if (stage.next && now >= s.time(end)) {
-      this.stages.push({ bar: stage.bar + STAGE_BARS, bpm: stage.next });
+      this.stages.push({ bar: stage.bar + this.bars, bpm: stage.next });
       return null;
     }
-    if (stage.next || now <= s.time(s.barStart(stage.bar + STAGE_SCORED) - 0.5) + s.late) return null;
+    if (stage.next || now <= s.time(s.barStart(stage.bar + this.bars - 1) - 0.5) + s.late) return null;
     const { good, total } = this.count();
     stage.rate = good / total;
     stage.passed = good >= STAGE_RATE * total - 1e-9;
@@ -1287,7 +1311,7 @@ class Ladder {
 
   suggest() {
     const { top, inc } = this, start = this.s.bpm;
-    if (!this.stage.next && this.stages.length === 1) return { bpm: start, text: 'Spiele mindestens drei Takte, damit die erste Stufe zählt.' };
+    if (!this.stage.next && this.stages.length === 1) return { bpm: start, text: `Spiele mindestens ${this.bars - 1} Takte, damit die erste Stufe zählt.` };
     if (!top) return { bpm: Math.max(MIN_BPM, start - 2 * inc), text: 'Beginne etwas tiefer, dann kommst du in Schwung.' };
     const bpm = Math.max(start, top - 2 * inc);
     return { bpm, text: bpm > start ? 'Beginne knapp unter deinem Höchsttempo.' : 'Nochmal von hier, dann ein Stück höher.' };
@@ -1369,7 +1393,7 @@ function cleanEntry(e) {
   const [type, key, hand] = String(e.ex ?? '').split('-');
   if (e.ex !== '' && !(Object.hasOwn(EXERCISES, type) && Object.hasOwn(KEYS, key) && ['left', 'right'].includes(hand) && e.ex === [type, key, hand].join('-'))) return null;
   if (!['all', 'backbeat'].includes(e.click) && !Object.hasOwn(GAPS, e.click)) return null;
-  if (e.flow !== undefined && (e.ex !== '' || flowPlan(e.flow)?.[0] !== e.n)) return null;
+  if (e.flow !== undefined && flowPlan(e.flow)?.[0] !== e.n) return null;
   return { ...Object.fromEntries(nums.map(f => [f, e[f]])), ...(e.flow ? { flow: e.flow } : {}), ex: e.ex, click: e.click, mode: ['punkte', 'serie'].includes(e.mode) ? e.mode : 'training' };
 }
 // Führt zwei Verläufe zusammen. Dieselbe Runde, erkennbar am Zeitpunkt, zählt einmal.
@@ -1557,7 +1581,7 @@ const SOURCES = {
   sound: { name: 'Mikrofon', cal: 'Schlag genau auf den Klick', hint: '', note: 'Für Übungspad, Trommel oder Tischplatte. Setz Kopfhörer auf, sonst zählt der Klick als Schlag. Das Mikrofon bleibt nach dem ersten Start an, damit seine Verzögerung gleich bleibt. Gespeichert wird nichts.' },
 };
 
-const FLOWS = { same: 'bleibt gleich', pair: 'im Wechsel', pyramid: 'Pyramide' };
+const FLOWS = { same: 'bleibt gleich', pair: 'im Wechsel', pyramid: 'Pyramide', random: 'zufällig' };
 const DEFAULTS = {
   n: 4, flow: 'same', n2: 3, each: 1, bpm: 80, tol: 20, bars: 8, sub: false, click: 'all', gap: '3+1', ladder: false, inc: 5, mode: '',
   instrument: '', exercise: '', key: 'C', hand: 'right',
@@ -1594,11 +1618,9 @@ const source = () => SOURCES[settings.source];
 const clickKind = () => settings.click === 'gap' ? settings.gap : settings.click;
 // Viertel haben keine Unterteilung, und bei 2 und 4 verriete sie die fehlenden Schläge.
 const canSub = () => (settings.n > 1 || !!roundFlow()) && settings.click !== 'backbeat';
-// Wechselnde Notenwerte gibt es bisher nur im Rhythmus und bei festem Tempo.
-const roundFlow = () => settings.instrument !== 'rhythmus' || settings.flow === 'same' ? '' : settings.flow === 'pyramid' ? PYRAMID : `${settings.n}-${settings.n2}x${settings.each}`;
+const roundFlow = () => settings.flow === 'same' ? '' : settings.flow === 'pyramid' ? PYRAMID : settings.flow === 'random' ? `zufall-x${settings.each}` : `${settings.n}-${settings.n2}x${settings.each}`;
 const roundN = () => flowPlan(roundFlow())?.[0] ?? settings.n;
 const roundUnit = () => roundFlow() ? flowName(roundFlow()) : unitName(settings.n);
-const climbing = () => settings.ladder && !roundFlow();
 
 // ---------- Audio und gemeinsame Zeitbasis ----------
 let ctx = null, master = null, clicks = null;
@@ -1733,9 +1755,9 @@ function createRun(mode) {
   const exercise = plain ? currentExercise() : null, bars = cal ? 0 : check ? CHECK_BARS : roundBars();
   const session = new Session({
     bpm, n, bars, start: ctx.currentTime + 0.25 + BEATS * beat, offsetMs: cal ? 0 : getOffset(),
-    pattern: exercise?.notes, plan: flowPlan(flow), click: plain ? clickKind() : check ? CHECK_CLICK : 'all',
+    pattern: exercise?.notes, plan: roundPlan(flow, bars), click: plain ? clickKind() : check ? CHECK_CLICK : 'all',
   });
-  const title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [plain ? roundUnit() : unitName(n), exercise?.title, climbing() ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
+  const title = cal ? 'Kalibrieren' : check ? 'Prüfrunde' : [plain ? roundUnit() : unitName(n), exercise?.title, settings.ladder ? `ab ${bpm} BPM` : `${bpm} BPM`].filter(Boolean).join(', ');
   session.flow = flow;
   session.title = [title, flow && flow !== PYRAMID && flowText(flow), clickName(session.click)].filter(Boolean).join(', ');
   return {
@@ -1744,7 +1766,7 @@ function createRun(mode) {
     lane: plain, // Kalibrierung und Prüfrunde zeigen Zahlen statt Noten
     sub: plain && settings.sub && canSub(),
     cal: cal ? new Calibration(session) : null,
-    ladder: plain && climbing() ? new Ladder(session, settings.tol, settings.inc) : null,
+    ladder: plain && settings.ladder ? new Ladder(session, settings.tol, settings.inc, stageBars(flow)) : null,
     progress: cal ? null : new Progress(session, settings.tol, game),
     record: game && bars ? settings.records[currentKey()] || 0 : 0, recordBeaten: false,
     nextBeat: 0, completed: false,
@@ -1755,7 +1777,7 @@ function createRun(mode) {
     viewBeat: beat, viewPlace: 0, // weich nachgeführt
     cue: null, cueDrawn: 0, cueAt: -Infinity,
     marks: new Map(), // Raster -> { at, factor, ok } für Aufleuchten und Farbe
-    range: exercise && keyboardRange(exercise.notes), extent: exercise && staffExtent(exercise.notes, n, exercise.hand),
+    range: exercise && keyboardRange(exercise.notes), extent: exercise && staffExtent(session, exercise.hand),
     presses: new Map(), lastPress: null, // gezeigte Taste -> { at, color }
   };
 }
@@ -1781,7 +1803,7 @@ function showPlay(hasInput) {
   $('play').focus();
 }
 
-const roundBars = () => climbing() ? 0 : settings.bars;
+const roundBars = () => settings.ladder ? 0 : settings.bars;
 const currentExercise = () => settings.instrument === 'klavier' ? buildExercise(settings.exercise, settings.key, settings.hand) : null;
 // Vorsatz, weil Rekorde der früheren Wertung nach Klickabstand nicht vergleichbar sind.
 const recordId = (bpm, bars) => 'k|' + recordKey(roundN(), bpm, settings.tol, bars, currentExercise()?.id, clickKind(), roundFlow());
@@ -1840,7 +1862,7 @@ function finishRound({ game, session, progress, completed, ladder, exercise }) {
   const top = ladder?.top ? { top: ladder.top, ...(game ? updateRecord(settings.records, ladderKey(), ladder.top) : {}) } : null;
   const score = game ? { score: progress.score, ...(completed ? updateRecord(settings.records, currentKey(), progress.score) : {}) } : null;
   const entry = ladder || session.bars && !completed ? null : historyEntry(st,
-    { t: Date.now(), n: session.n, bpm: session.bpm, bars: session.bars, click: session.click, ex: exercise?.id ?? '', mode: settings.mode, ...(session.flow && { flow: session.flow }) });
+    { t: Date.now(), n: flowPlan(session.flow)?.[0] ?? session.n, bpm: session.bpm, bars: session.bars, click: session.click, ex: exercise?.id ?? '', mode: settings.mode, ...(session.flow && { flow: session.flow }) });
   let trend = '';
   if (entry) {
     trend = trendText(entry, comparable(rounds, entry));
@@ -1858,7 +1880,7 @@ function finishRound({ game, session, progress, completed, ladder, exercise }) {
 const HISTORY_ROWS = 20;
 const MODE_NAMES = { training: 'Training', punkte: 'Punktejagd', serie: 'Treffer in Folge' }; // den letzten gibt es nur noch in alten Runden
 let historyPick = { group: '', band: 0 }, historyBack = 'setup';
-const groupTitle = e => [e.flow ? `${flowName(e.flow)}${e.flow === PYRAMID ? '' : ` ${flowText(e.flow)}`}` : unitName(e.n), e.ex && buildExercise(...e.ex.split('-')).title, clickName(e.click)].filter(Boolean).join(', ');
+const groupTitle = e => [e.flow ? `${flowName(e.flow)}${e.flow === PYRAMID ? '' : randomEach(e.flow) ? `, je ${barsText(randomEach(e.flow))}` : ` ${flowText(e.flow)}`}` : unitName(e.n), e.ex && buildExercise(...e.ex.split('-')).title, clickName(e.click)].filter(Boolean).join(', ');
 function openHistory(back) {
   historyBack = back;
   const last = rounds.at(-1);
@@ -2724,7 +2746,6 @@ function drawGroup(g, { ks, xs, ys, end, dir, S, X, now, dotY = 0 }) {
   }
   return stem;
 }
-const beatKeys = (b, n) => Array.from({ length: n }, (_, i) => b * n + i); // Rasterindizes eines Schlags
 // Erster und letzter Schlag zwischen zwei Zeiten, mit einem Schlag Rand.
 function visibleBeats(from, to) {
   const s = run.session;
@@ -2742,7 +2763,7 @@ function strayHits(from, to) {
 function drawRhythmLane(g, w, top, laneH, now, seconds) {
   const s = run.session, t = performance.now();
   const speed = w / seconds, nowX = w / 3, X = time => nowX + (time - now) * speed;
-  const step = (s.mixed ? s.step : s.seg(s.indexAt(now)).step) * speed, S = Math.min(22, laneH / 8, step / 1.5); // Größe wie der Linienabstand im Notensystem
+  const step = (s.mixed ? run.viewBeat / Math.max(...s.plan) : s.seg(s.indexAt(now)).step) * speed, S = Math.min(22, laneH / 8, step / 1.5); // Größe wie der Linienabstand im Notensystem
   const y = top + laneH * 0.62, bandTop = y - 1.6 * S, bandH = 3.2 * S;
   const beams = Math.max(...s.plan.map(n => notation(n).beams)), end = y - Math.max(40, S * (3.2 + Math.max(0, beams - 1) * 0.6));
   const [b0, b1] = visibleBeats(now - nowX / speed, now + (w - nowX) / speed), from = s.beatStart(b0), to = s.beatStart(b1 + 1);
@@ -2783,11 +2804,11 @@ function drawBracket(g, tuplet, x0, x1, y, dir, S) {
 
 // Klaviermodus: laufende Notenzeile. Rechts steht die Klaviatur, deren weiße Tasten auf Höhe der Linien und Zwischenräume liegen.
 function drawStaffLane(g, w, top, laneH, now, seconds) {
-  const s = run.session, { key, hand, notes } = run.exercise, left = hand === 'left', n = s.n;
+  const s = run.session, { key, hand, notes } = run.exercise, left = hand === 'left';
   const edge = w < 700 ? 0 : 40, keysW = w < 700 ? 0 : 100, W = w - keysW - edge, speed = W / seconds, base = notes[0].staff - staffPos(notes[0], hand);
   const ext = run.extent;
   // Der Linienabstand richtet sich nach der Höhe und danach, wie dicht die Noten stehen.
-  const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat / n * speed / 1.35));
+  const S = Math.min(w < 700 ? 15 : 22, laneH / (ext.bottom - ext.top + 3), Math.max(9, run.viewBeat / Math.max(...s.plan) * speed / 1.35));
   const line0 = top + laneH / 2 - (ext.top + ext.bottom) / 2 * S; // oberste Notenlinie
   const Y = pos => line0 + (4 - pos / 2) * S;
   const signs = keySignature(key, hand), clefW = (4.4 + signs.length * 1.1) * S;
@@ -2806,10 +2827,10 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
     const ks = s.beatKeys(b), xs = ks.map(k => X(s.time(k)));
     const pos = ks.map(k => staffPos(s.target(k), hand)), up = mean(pos) < 4, dir = up ? -1 : 1;
     if (b % BEATS === 0) {
-      const x = xs[0] - Math.min(1.6 * S, s.seg(b * n).step * speed / 2);
+      const x = xs[0] - Math.min(1.6 * S, s.gap(ks[0]) * speed / 2);
       line(g, x, Y(8), x, Y(0), colors.ink2, 1.5);
     }
-    const { end, bracket } = groupEnds(pos.map(Y), n, S, up), { tuplet } = notation(n);
+    const { end, bracket } = groupEnds(pos.map(Y), ks.length, S, up), { tuplet } = notation(ks.length);
     ks.forEach((k, i) => ledger(xs[i], pos[i]));
     const stem = drawGroup(g, { ks, xs, ys: pos.map(Y), end, dir, S, X, now });
     g.fillStyle = colors.ink;
@@ -2821,7 +2842,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
     g.globalAlpha = 1;
     if (tuplet) drawBracket(g, tuplet, stem[0], stem.at(-1), bracket, dir, S);
   }
-  for (const { k, dev, note, hollow } of strayHits(b0 * n, (b1 + 1) * n)) {
+  for (const { k, dev, note, hollow } of strayHits(s.beatStart(b0), s.beatStart(b1 + 1))) {
     const target = s.target(k), x = X(s.time(k) + dev / 1000);
     const q = note === undefined || (note - target.midi) % 12 === 0 ? { staff: target.staff, sign: '' } : spell(foldKey(note, target.midi, run.range), key);
     ledger(x, q.staff - base);
@@ -2949,11 +2970,13 @@ function groupEnds(ys, n, s, up) {
   return { end, bracket, edge: tuplet ? bracket + dir * s * 0.8 : end };
 }
 // Platzbedarf der ganzen Übung in Linienabständen, gemessen ab der obersten Linie.
-function staffExtent(notes, n, hand) {
+function staffExtent(s, hand) {
+  // Nach so vielen Schlägen hat jede Note an jeder Stelle gestanden. Die Grenze gilt nur für lange Zufallsfolgen mit Hanon.
+  const beats = Math.min(s.bars ? s.bars * BEATS : s.pattern.length * (s.mixed ? s.plan.length * BEATS : 1), 4000);
   let top = hand === 'left' ? 0 : -1.6, bottom = hand === 'left' ? 4 : 5.6;
-  for (let b = 0; b < notes.length; b++) {
-    const pos = beatKeys(b, n).map(k => staffPos(notes[k % notes.length], hand)), ys = pos.map(p => 4 - p / 2);
-    const { edge } = groupEnds(ys, n, 1, mean(pos) < 4);
+  for (let b = 0; b < beats; b++) {
+    const pos = s.beatKeys(b).map(k => staffPos(s.target(k), hand)), ys = pos.map(p => 4 - p / 2);
+    const { edge } = groupEnds(ys, ys.length, 1, mean(pos) < 4);
     top = Math.min(top, edge, ...ys.map(y => y - 0.5)); bottom = Math.max(bottom, edge, ...ys.map(y => y + 0.5));
   }
   return { top, bottom };
@@ -3062,7 +3085,7 @@ function staffSvg(exercise, bars, tight) {
 function renderTask() {
   const exercise = currentExercise();
   $('taskTitle').textContent = exercise?.title ?? roundUnit();
-  $('taskText').textContent = (exercise ? unitName(settings.n) + ', ' : '') + describeTask({ ...settings, bars: roundBars(), click: clickKind(), sub: settings.sub && canSub(), flow: roundFlow(), ladder: climbing() });
+  $('taskText').textContent = (exercise ? roundUnit() + ', ' : '') + describeTask({ ...settings, bars: roundBars(), click: clickKind(), sub: settings.sub && canSub(), flow: roundFlow() });
   const flow = flowPlan(roundFlow());
   $('staff').innerHTML = staffSvg(exercise, flow ? [...new Set(flow)] : Array(exercise?.type === 'hanon' ? 2 : 1).fill(settings.n), !!flow);
   $('taskKeys').hidden = !exercise;
@@ -3433,8 +3456,7 @@ choose('length', [[8, '8 Takte'], [16, '16 Takte'], [0, 'Endlos']], settings.bar
 choose('click', [['all', 'jeder Schlag'], ['backbeat', '2 und 4'], ...Object.entries(GAPS)], clickKind(), v => {
   if (GAPS[v]) { settings.click = 'gap'; settings.gap = v; } else settings.click = v;
 });
-const STEPS = [0, 2, 5, 10];
-choose('ladder', STEPS.map(v => [v, v ? `steigend, +${v} BPM` : 'bleibt gleich']), settings.ladder ? settings.inc : 0, v => {
+choose('ladder', [0, 2, 5, 10].map(v => [v, v ? `steigend, +${v} BPM` : 'bleibt gleich']), settings.ladder ? settings.inc : 0, v => {
   settings.ladder = v > 0;
   if (v) settings.inc = v;
 });
@@ -3450,13 +3472,11 @@ $('sens').oninput = e => { settings.sens = +e.target.value; save(); };
 $('tryMic').onclick = tryMic;
 choose('tol', [10, 15, 20, 30, 50].map(v => [v, `± ${v} ms`]), settings.tol, v => { settings.tol = v; });
 function showSetup() {
-  const piano = settings.instrument === 'klavier', flow = roundFlow();
-  $('lengthRow').hidden = climbing();
-  $('ladder').disabled = !!flow;
-  $('ladder').selectedIndex = climbing() ? STEPS.indexOf(settings.inc) : 0;
-  $('flowRow').hidden = piano;
-  $('n2Row').hidden = $('eachRow').hidden = !flow || flow === PYRAMID;
-  $('units').hidden = flow === PYRAMID;
+  const piano = settings.instrument === 'klavier';
+  $('lengthRow').hidden = settings.ladder;
+  $('n2Row').hidden = settings.flow !== 'pair';
+  $('eachRow').hidden = !['pair', 'random'].includes(settings.flow);
+  $('units').hidden = ['pyramid', 'random'].includes(settings.flow);
   $('n2').selectedIndex = UNITS.findIndex(u => u.n === settings.n2);
   for (const input of $('units').querySelectorAll('input')) input.checked = +input.value === settings.n;
   $('pianoRow').hidden = !piano;
