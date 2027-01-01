@@ -86,7 +86,7 @@ canvas { display: block; width: 100%; }
 #modeRow > .check { justify-self: end; }
 #instrument { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--ink); }
 #instrument span { padding: 12px 44px; font-size: 20px; }
-#instrument label:hover span { background: var(--chip); }
+#instrument label:hover input:not(:checked) + span { background: var(--chip); }
 #task { display: grid; gap: 10px; min-width: 0; padding-top: 16px; border-top: 1px solid var(--ink); }
 #startRow { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 10px 0; background: var(--page); }
 .group { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 4px 12px; padding: 14px 0; border-top: 1px solid var(--line2); }
@@ -111,7 +111,7 @@ canvas { display: block; width: 100%; }
 #units { display: grid; grid-template-columns: repeat(8, 1fr); border-top: 1px solid var(--ink); }
 #units label { border-bottom: 1px solid var(--ink); border-right: 1px solid var(--line); }
 #units label:last-child { border-right: 0; }
-#units label:hover span { background: var(--chip); }
+#units label:hover input:not(:checked) + span { background: var(--chip); }
 #units span { padding: 10px 2px 8px; font-size: 16px; }
 #units svg { display: block; width: 66px; max-width: 100%; margin: 0 auto 3px; }
 .pick { display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px; min-width: 0; color: var(--ink2); font-size: 15px; }
@@ -2309,7 +2309,7 @@ async function inputReady() {
   if (!midi) await connectMidi();
   return hasInputNow();
 }
-const hasInputNow = () => settings.source !== 'midi' || midi?.inputs.size > 0;
+const hasInputNow = () => settings.source === 'midi' ? midi?.inputs.size > 0 : settings.source !== 'sound' || !!ear;
 
 async function connectMidi() {
   if (!navigator.requestMIDIAccess) {
@@ -2354,7 +2354,7 @@ function refreshInputs() {
   const found = settings.input === 'all' || list.some(i => i.id === settings.input);
   sel.value = found ? settings.input : 'all';
   showDevice(list.length ? '' : 'Kein Gerät gefunden');
-  if (run && !hasInputNow()) $('hint').textContent = 'MIDI-Gerät getrennt';
+  if (run && settings.source === 'midi' && !hasInputNow()) $('hint').textContent = 'MIDI-Gerät getrennt';
   for (const i of list) i.onmidimessage = onMidi;
   showOffset();
 }
