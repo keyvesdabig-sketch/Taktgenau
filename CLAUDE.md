@@ -36,7 +36,7 @@ Alle Anschläge und Klicks werden in hörbarer Audiozeit (Sekunden) verglichen. 
 - MIDI, Tastatur und Maus laufen über `strike(at, note)` in Systemzeit, das Mikrofon über `onSound(t)` schon in Audiozeit. Beide münden in `register()`, das `Session.add()` und `Progress.hit()` aufruft.
 - `stop()` führt je nach Modus zu `finishRound()` (Verlauf, Rekorde, Auswertung), `showCalibration()` oder `finishCheck()`.
 - `measure()` ist der gemeinsame Rahmen für `micCalibrate()` und `runBench()`: Mikrofon öffnen, Abbruch, Fehler, Aufräumen.
-- Ansichten sind `<section>`-Elemente, zwischen denen `show(view)` umschaltet. Eine neue Ansicht muss in die Liste in `show()`.
+- Ansichten sind `<section>`-Elemente, zwischen denen `show(view)` umschaltet. Nur in den Ansichten aus `canStart()` starten Leertaste und Pad eine Runde.
 
 ### Modus und Instrument
 

@@ -6,8 +6,8 @@ const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'taktgenau.html'), 'utf8');
 const src = html.match(/\/\* CORE-START[\s\S]*?CORE-END \*\//)[0];
-const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
-  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, silentBeat, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
+const { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord } =
+  new Function(src + '; return { Session, UNITS, summarize, Calibration, Ladder, buildExercise, EXERCISES, notation, staffPos, keySignature, keyboardRange, foldKey, isBlack, spell, clickWave, findClick, clickDelay, findOnset, onsetNear, clamp, gapBars, ledgerLines, micResult, StrikeDetector, strikeLevel, isLeak, compareTakes, clickOn, silentBar, placeCue, cuePlace, LiveCompare, StartTaps, historyEntry, cleanEntry, mergeHistory, comparable, trendText, describeTask, Progress, suggestTempo, factorFor, starsFor, recordKey, updateRecord };')();
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 const make = (o = {}) => new Session({ bpm: 120, n: 4, start: 10, ...o });
@@ -215,8 +215,8 @@ test('Fingerprofil benennt den auffälligen Finger', () => {
 });
 
 // Spielt mit Fortschritt; dev(k) === null lässt die Note aus. Gibt die Hinweise je Takt zurück.
-const live = (s, count, dev = () => 0, tol = 20) => {
-  const p = new Progress(s, tol), hints = [];
+const live = (s, count, dev = () => 0, game = true) => {
+  const p = new Progress(s, 20, game), hints = [];
   for (let k = 0; k < count; k++) {
     const d = dev(k);
     if (d !== null) p.hit(s.add(s.time(k) + d / 1000));
@@ -449,7 +449,8 @@ test('Späte Zustellung: Die Serie reißt erst nach dem Versatz der Eingabe', ()
 });
 
 test('Prüfrunde: stumme Takte und Urteil über die Kalibrierung', () => {
-  assert.deepEqual([-1, 0, 3, 4, 7, 8, 12, 31].map(silentBeat), [false, false, false, true, true, false, true, true]);
+  const check = make({ n: 1, click: '1+1' });
+  assert.deepEqual([-1, 0, 3, 4, 7, 8, 12, 31].map(k => check.silent(k)), [false, false, false, true, true, false, true, true]);
   const rows = (d, jitter = 1, n = 16) => Array.from({ length: n }, (_, i) => ({ heard: -55 + 6 * Math.sin(i), prog: -55 + 6 * Math.sin(i) + d + (i % 2 ? jitter : -jitter) }));
   const ok = compareTakes(rows(2), 12);
   assert.equal(ok.verdict, 'ok'); near(ok.diff, 2); near(ok.prog - ok.heard, 2);
@@ -556,12 +557,10 @@ test('Lage zum Klick beim Spielen: letzte Anschläge ohne zusätzliche', () => {
 
 // Künstliche Aufnahme: Klicks alle 2 s, um lag ms verspätet, dazu Padschläge als Rauschen.
 function liveTake({ lag = 30, midiDelay, offset, devs, onClick = false }) {
-  const rate = 48000, template = clickWave(rate, 1760, 0.9), start = 1, rec = new Float32Array(rate * 70);
-  let seed = 7;
-  const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 - 0.5;
+  const start = 1, rec = new Float32Array(RATE * 70), r = random(7), noise = () => r() / 2;
   for (let i = 0; i < rec.length; i++) rec[i] = noise() * 1e-4;
-  const add = (wave, t) => { const at = Math.round(t * rate); wave.forEach((v, i) => { rec[at + i] += v * 0.3; }); };
-  const live = new LiveCompare(start, offset, template, rate, (from, to) => rec.slice(Math.round(from * rate), Math.round(to * rate)));
+  const add = (wave, t) => { const at = Math.round(t * RATE); wave.forEach((v, i) => { rec[at + i] += v * 0.3; }); };
+  const live = new LiveCompare(start, offset, template, RATE, (from, to) => rec.slice(Math.round(from * RATE), Math.round(to * RATE)));
   for (let i = 0; i < 30; i++) add(template, live.clickTime(i) + lag / 1000);
   const played = devs.map((d, i) => start + 7 + i * 2 + (onClick ? 1 : 0) + d / 1000);
   for (const t of played) add(Float32Array.from({ length: 1500 }, (_, i) => noise() * Math.exp(-i / 300)), t + lag / 1000);
@@ -593,7 +592,6 @@ test('Live-Vergleich: Schläge auf dem hörbaren Klick und stumme Schläge zähl
 });
 
 test('Stummes Mikrofon gilt nicht als gehörter Klick', () => {
-  const template = clickWave(48000, 1760, 0.9);
   assert.equal(clickDelay(Array.from({ length: 8 }, () => new Float32Array(27840)), template, 48000), null);
   const live = new LiveCompare(1, 0, template, 48000, (from, to) => new Float32Array(Math.round((to - from) * 48000)));
   live.listen(20);
@@ -643,9 +641,7 @@ test('Verlauf: Vergleich mit den letzten fünf Runden', () => {
 });
 
 test('Training: keine Meldung über die beste Serie', () => {
-  const s = make(), p = new Progress(s, 20, false), hints = [];
-  for (let k = 0; k < 64; k++) { p.hit(s.add(s.time(k) + (k === 10 ? 0.03 : 0))); hints.push(p.advance(s.time(k) + s.step * 0.5 + 0.051)); }
-  assert.equal(hints.includes('Neue beste Serie'), false);
+  assert.equal(live(make(), 64, k => k === 10 ? 30 : 0, false).hints.includes('Neue beste Serie'), false);
 });
 
 test('Vorschlag nennt die Hauptursache der Fehler', () => {
