@@ -22,6 +22,7 @@ Geplantes steht in `ROADMAP.md`.
 
 - Gestaltung „Notenblatt“ (neu am 30.12.2026): Die ganze Seite ist Papier, gegliedert mit Linien statt Kästen. Überschriften, Hinweise und große Zahlen in Old Standard, alles andere in Bahnschrift. Blau steht für Bedienung und die Jetzt-Linie, Grün für Treffer, Orange für daneben. Das Logo ist der Name groß und fett mit dem Schlussstrich eines Notenblatts. Auswahllisten sind Flächen mit eigenem Pfeil statt Linien. Die Farben stehen als Variablen am Anfang der Stilregeln, die Zeichenflächen lesen sie von dort.
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
+- Tempobezeichnung (Largo bis Prestissimo) bei der Überschrift „Tempo“, folgt dem BPM-Wert
 - Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
 - Bei Klick mit Pausen zeigt die Auswertung, ob das Tempo in der Stille gehalten wurde, und hinterlegt die stillen Takte in der Zeitachse
 - MIDI-Eingang wählbar, Versatz je Eingang gespeichert
@@ -53,6 +54,7 @@ Geplantes steht in `ROADMAP.md`.
 
 - Veröffentlicht wird direkt aus `main`: Jeder Push erscheint nach kurzer Zeit online. Es gibt nur eine Fassung der App, die frühere Kopie im Ordner `taktgenau-web` ist gelöscht.
 - Einstellungen, Versatz und Verlauf liegen im Browser je Adresse. Die Online-Fassung fängt deshalb leer an; der Verlauf lässt sich als Datei übertragen, der Versatz wird neu gemessen oder von Hand eingetragen.
+- Aus dem Entwurf „Taktell Design System“ (01.01.2027) sind nach Wunsch des Nutzers nur die Tempobezeichnungen übernommen, die Gestaltung bleibt „Notenblatt“. Grenzen: Larghetto ab 60, Adagio ab 66, Andante ab 76, Moderato ab 108, Allegro ab 120, Presto ab 168, Prestissimo ab 200 BPM, darunter Largo. Sie sind je nach Metronom etwas anders. Das Wort steht bei der Überschrift, weil neben „BPM“ der Knopf „Tap“ in eine zweite Zeile rutschte.
 - Die App ist immer hell, auch bei dunklem Systemdesign. Seit die ganze Seite Papier ist, gibt es keine dunkle Umgebung mehr.
 - Old Standard ist als kleine Teilmenge (deutsche Zeichen, drei Schnitte, zusammen rund 46 KB) in der Datei eingebettet, damit die App per Doppelklick und ohne Internet läuft. Lizenz: SIL Open Font License, der Hinweis steht bei der Schrift, der volle Text in `OFL.txt`. Fehlende Zeichen kommen aus Georgia. Texte bleiben in Bahnschrift.
 - Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Im Schnitt deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.

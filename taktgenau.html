@@ -104,6 +104,9 @@ canvas { display: block; width: 100%; }
 #bpm { width: 72px; min-height: 46px; border: 0; padding: 0; font: inherit; appearance: textfield; }
 #bpm::-webkit-inner-spin-button { display: none; }
 #bpmLabel { font: 15px/1.2 var(--sans); color: var(--ink2); margin-right: 8px; }
+/* Tempobezeichnung unter der Überschrift, schmal daneben: So bleibt die Zeile mit den Knöpfen, wie sie ist */
+#tempoHead { display: flex; flex-direction: column; }
+#tempoName { font: italic 400 18px/1.2 var(--serif); }
 #staff { display: flex; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 #staff svg { display: block; margin: 0 auto; flex: none; max-height: 190px; }
 #staff .finger { font-weight: 600; }
@@ -275,7 +278,7 @@ dt { color: var(--ink2); }
 dd { margin: 0; font: 700 23px/1.2 var(--serif); text-align: right; }
 dd small { white-space: nowrap; font: 400 16px var(--sans); color: var(--ink2); }
 
-@media (max-width: 1000px) { .group { grid-template-columns: 1fr; } .group h2 { padding-top: 0; } }
+@media (max-width: 1000px) { .group { grid-template-columns: 1fr; } .group h2 { padding-top: 0; } #tempoHead { flex-direction: row; align-items: baseline; gap: 12px; } }
 @media (max-width: 760px) {
   main { --padY: 12px; --padX: 12px; }
   #setup, #play { gap: 12px; }
@@ -379,11 +382,11 @@ dd small { white-space: nowrap; font: 400 16px var(--sans); color: var(--ink2); 
     </div>
     <div id="options">
       <div class="group">
-        <h2>Tempo</h2>
+        <div id="tempoHead"><h2>Tempo</h2><i id="tempoName"></i></div>
         <div class="picks">
           <div id="tempo">
             <svg viewBox="0 0 20 40" aria-hidden="true"><ellipse cx="8" cy="33" rx="6.8" ry="4.7" transform="rotate(-20 8 33)"/><path d="M14 33V4"/></svg>
-            <span><span aria-hidden="true">=</span><input id="bpm" type="number" min="30" max="240" step="1"><label for="bpm" id="bpmLabel">BPM</label></span>
+            <span><span aria-hidden="true">=</span><input id="bpm" type="number" min="30" max="240" step="1" aria-describedby="tempoName"><label for="bpm" id="bpmLabel">BPM</label></span>
             <button id="slower" type="button" aria-label="5 BPM langsamer">−</button>
             <button id="faster" type="button" aria-label="5 BPM schneller">+</button>
             <button id="tap" type="button">Tap</button>
@@ -701,6 +704,12 @@ const UNITS = [
   { n: 7, name: 'Septole' }, { n: 8, name: '32stel' },
 ];
 const BEATS = 4, MIN_BPM = 30, MAX_BPM = 240;
+// Tempobezeichnungen, jeweils ab diesem Tempo. Die Grenzen sind Übereinkunft und je nach Metronom etwas anders.
+const TEMPO_NAMES = [
+  [200, 'Prestissimo'], [168, 'Presto'], [120, 'Allegro'], [108, 'Moderato'],
+  [76, 'Andante'], [66, 'Adagio'], [60, 'Larghetto'], [0, 'Largo'],
+];
+const tempoName = bpm => TEMPO_NAMES.find(([from]) => bpm >= from)[1];
 
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const stdev = a => {
@@ -3159,9 +3168,13 @@ for (const u of UNITS) {
   input.setAttribute('aria-label', u.name);
   span.innerHTML = unitIcon(u.n); span.append(u.name);
 }
+function showBpm() {
+  $('bpm').value = settings.bpm;
+  $('tempoName').textContent = tempoName(settings.bpm);
+}
 function setBpm(v) {
   settings.bpm = clamp(Math.round(v) || settings.bpm, MIN_BPM, MAX_BPM);
-  $('bpm').value = settings.bpm;
+  showBpm();
   save(); renderTask();
 }
 $('bpm').onchange = e => setBpm(+e.target.value);
@@ -3311,7 +3324,7 @@ function redraw() {
 readColors();
 // Zeichenflächen laden Schriften nicht von selbst.
 for (const style of ['italic 400', '700']) document.fonts.load(`${style} 20px ${SERIF}`);
-$('bpm').value = settings.bpm;
+showBpm();
 showSetup();
 showDevice();
 showOffset();
