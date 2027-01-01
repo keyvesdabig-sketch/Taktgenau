@@ -45,6 +45,7 @@ Alle Anschläge und Klicks werden in hörbarer Audiozeit (Sekunden) verglichen. 
 ## Zu beachten
 
 - Alles bleibt in der einen Datei und läuft offline, auch per `file://`. Das Aufnahmemodul ist deshalb eine data-URL (blob-URLs lehnen Browser dort ab), die Schrift ist eingebettet.
-- Die eingebettete Schrift Old Standard enthält nur eine Teilmenge (deutsche Zeichen). Fehlende Zeichen kommen aus Georgia.
+- Die eingebettete Schrift Barlow Condensed enthält nur eine Teilmenge (deutsche Zeichen). Fehlende Zeichen kommen aus Ersatzschriften.
+- Farben, Schrift und Regeln der Gestaltung stehen in `DESIGN.md`. Vor Änderungen am Aussehen lesen, vor allem die Regeln zu den Kontrasten.
 - Gespeicherte Daten der Nutzer müssen lesbar bleiben: `localStorage`-Schlüssel `taktgenau` (Einstellungen, Rekorde) und `taktgenau-verlauf` sowie die Verlaufsdatei. Alte Werte übernimmt `loadSettings()`, Verlaufseinträge prüft `cleanEntry()`. Ändert sich die Wertung, brauchen Rekorde einen neuen Vorsatz (derzeit `k|`).
 - Noten sind selbst gezeichnet, als SVG in der Vorschau und auf Canvas in der Laufzeile. Zeichenflächen lesen ihre Farben über `readColors()` aus den CSS-Variablen.

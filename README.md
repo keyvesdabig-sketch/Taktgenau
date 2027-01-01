@@ -47,4 +47,4 @@ Stand und Entscheidungen stehen in [PROGRESS.md](PROGRESS.md), Geplantes in [ROA
 
 ## Lizenz
 
-Programm: [MIT](LICENSE). Eingebettete Schrift Old Standard: [SIL Open Font License 1.1](OFL.txt).
+Programm: [MIT](LICENSE). Eingebettete Schrift Barlow Condensed: [SIL Open Font License 1.1](OFL.txt).

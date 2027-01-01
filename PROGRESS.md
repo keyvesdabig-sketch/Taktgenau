@@ -6,7 +6,7 @@ Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei
 
 Online: https://keyvesdabig-sketch.github.io/Taktgenau/ (Quelltext: https://github.com/keyvesdabig-sketch/Taktgenau)
 
-Geplantes steht in `ROADMAP.md`.
+Geplantes steht in `ROADMAP.md`, Farben, Schrift und Regeln der Gestaltung in `DESIGN.md`.
 
 ## Aufbau
 
@@ -14,13 +14,13 @@ Geplantes steht in `ROADMAP.md`.
 - Einstellungen lädt `loadSettings()`, dort werden auch Werte früherer Fassungen übernommen. `createRun()` legt alle Felder einer laufenden Übung an (`run`), `finishRound()` die der ausgewerteten Runde (`shown`).
 - `tests/core.test.js`: liest diesen Block direkt aus der HTML-Datei. Ausführen mit `node --test tests/core.test.js`.
 - `index.html`: leitet nur zu `taktgenau.html` weiter, damit die App unter der Hauptadresse von GitHub Pages startet.
-- `LICENSE` (MIT, für das Programm) und `OFL.txt` (für die eingebettete Schrift).
+- `LICENSE` (MIT, für das Programm) und `OFL.txt` (für die eingebettete Schrift Barlow Condensed).
 - `measure()` enthält den gemeinsamen Ablauf von Kalibrierung per Mikrofon und Live-Vergleich. Der Aufnahmepuffer (90 s, rund 17 MB) wird erst mit Beginn einer Aufnahme belegt und danach freigegeben. Ausnahme: Nach einer Prüfrunde bleibt die Aufnahme bis zur nächsten im Speicher, weil Wellenbild und Anhören sie brauchen.
 - Feste Werte stehen je an einer Stelle im Kern: Tempogrenzen (`MIN_BPM`, `MAX_BPM`), Sterngrenzen (`STARS`), Mindestzahl der Noten (`MIN_NOTES`), Rasterpunkte je Takt (`session.barSteps`). Den Vorsatz der Rekorde setzt `recordId()` im Browserteil.
 
 ## Fertig
 
-- Gestaltung „Notenblatt“ (neu am 30.12.2026): Die ganze Seite ist Papier, gegliedert mit Linien statt Kästen. Überschriften, Hinweise und große Zahlen in Old Standard, alles andere in Bahnschrift. Blau steht für Bedienung und die Jetzt-Linie, Grün für Treffer, Orange für daneben. Das Logo ist der Name groß und fett mit dem Schlussstrich eines Notenblatts. Auswahllisten sind Flächen mit eigenem Pfeil statt Linien. Die Farben stehen als Variablen am Anfang der Stilregeln, die Zeichenflächen lesen sie von dort.
+- Gestaltung „Metronom“ (neu am 01.01.2027, nach dem Metronom des Nutzers, ersetzt „Notenblatt“): silberne Skalenplatte als Grundfläche, schwarze Kopfzeile mit hellbrauner Kante, gegliedert mit Linien statt Kästen. Tannengrün steht für Bedienung, Jetzt-Linie und (heller) Treffer, Ocker für den wichtigsten Knopf und (sehr hell) die Toleranz, Rostrot für daneben. Überschriften und große Zahlen in Barlow Condensed, alles andere in Bahnschrift. Das Lineal beim Spielen trägt Zahlen in ms. Alle Ansichten bei 1280, 760 und 360 px angesehen, mit simulierten Anschlägen und künstlichen Messwerten; Aufbau und Bedienung sind unverändert.
 - Einheiten von Vierteln bis 32steln, auch Triole, Quintole, Sextole und Septole; 30 bis 240 BPM, 4/4-Takt
 - Tempobezeichnung (Largo bis Prestissimo) bei der Überschrift „Tempo“, folgt dem BPM-Wert
 - Metronom mit Einzähler und zuschaltbarer Unterteilung; Klick auf jedem Schlag, auf 2 und 4 oder mit Pausen (3+1, 2+2 oder 1+1 Takte)
@@ -54,9 +54,10 @@ Geplantes steht in `ROADMAP.md`.
 
 - Veröffentlicht wird direkt aus `main`: Jeder Push erscheint nach kurzer Zeit online. Es gibt nur eine Fassung der App, die frühere Kopie im Ordner `taktgenau-web` ist gelöscht.
 - Einstellungen, Versatz und Verlauf liegen im Browser je Adresse. Die Online-Fassung fängt deshalb leer an; der Verlauf lässt sich als Datei übertragen, der Versatz wird neu gemessen oder von Hand eingetragen.
-- Aus dem Entwurf „Taktell Design System“ (01.01.2027) sind nach Wunsch des Nutzers nur die Tempobezeichnungen übernommen, die Gestaltung bleibt „Notenblatt“. Grenzen: Larghetto ab 60, Adagio ab 66, Andante ab 76, Moderato ab 108, Allegro ab 120, Presto ab 168, Prestissimo ab 200 BPM, darunter Largo. Sie sind je nach Metronom etwas anders. Das Wort steht bei der Überschrift, weil neben „BPM“ der Knopf „Tap“ in eine zweite Zeile rutschte.
-- Die App ist immer hell, auch bei dunklem Systemdesign. Seit die ganze Seite Papier ist, gibt es keine dunkle Umgebung mehr.
-- Old Standard ist als kleine Teilmenge (deutsche Zeichen, drei Schnitte, zusammen rund 46 KB) in der Datei eingebettet, damit die App per Doppelklick und ohne Internet läuft. Lizenz: SIL Open Font License, der Hinweis steht bei der Schrift, der volle Text in `OFL.txt`. Fehlende Zeichen kommen aus Georgia. Texte bleiben in Bahnschrift.
+- Grenzen der Tempobezeichnungen: Larghetto ab 60, Adagio ab 66, Andante ab 76, Moderato ab 108, Allegro ab 120, Presto ab 168, Prestissimo ab 200 BPM, darunter Largo. Reihenfolge und Lage passen zur Skala des Wittner Taktell, genaue Grenzen sind dort nicht aufgedruckt. Das Wort steht bei der Überschrift, weil neben „BPM“ der Knopf „Tap“ in eine zweite Zeile rutschte.
+- Vorbild der Gestaltung ist das Taktell des Nutzers samt Karton. Name, Schriftzug und Zeichen von Wittner kommen in der App nicht vor, weil sie öffentlich ist.
+- Die App ist immer hell, auch bei dunklem Systemdesign. Dunkel ist nur die Kopfzeile.
+- Barlow Condensed ist als kleine Teilmenge (deutsche Zeichen, drei Schnitte, zusammen rund 23 KB) in der Datei eingebettet, damit die App per Doppelklick und ohne Internet läuft und die Überschriften auf jedem System gleich aussehen. Gleich breite Ziffern sind darin der Standard. Lizenz: SIL Open Font License, der Hinweis steht bei der Schrift, der volle Text in `OFL.txt`. Old Standard ist mit „Notenblatt“ entfallen. Texte stehen in Bahnschrift, auf anderen Systemen in einer Ersatzschrift.
 - Lage zum Klick beim Spielen: Skala mit Zeiger und ein Satz mit Rat („Im Schnitt deutlich vor dem Klick: spiel später“), in beiden Modi und bei Klavier. Sie nimmt den Median der letzten 5 bis 8 Anschläge, damit eine Korrektur schnell sichtbar wird; die Wertung nutzt weiter 16. Grenzen wie in der Auswertung (10 und 30 ms), keine Millisekunden. In stillen Takten schweigt sie, sonst verriete sie das Tempo. Die gestrichelte Linie und die Hinweise „du treibst“ und „du schleppst“ sind entfallen, weil sie zu früh mit zu schnell vermischten.
 - Tempoänderung und Schrittweite sind eine Auswahl, Klickart und Pausenlänge ebenfalls. Die gespeicherten Werte sind dieselben wie vorher.
 - Rhythmuszeile: Treffer färben den Notenkopf, ein Punkt darunter zeigt die gespielte Stelle. Daneben gegangene Anschläge stehen orange an der gespielten Stelle, zusätzliche sind hohl.
@@ -104,6 +105,7 @@ Geplantes steht in `ROADMAP.md`.
 ## Offen
 
 - [x] Live-Vergleich mit echtem Drum-Pad und Mikrofon (30.12.2026): MIDI und Audio liegen im Mittel 0,1 ms ± 0,8 auseinander, 26 verglichene von 30 Schlägen, Versatz 8 ms, Klick im Mikrofon 180,2 ms ± 0,3. Der Versatz stimmt für das Pad. Bisher ein Durchgang. Die gespielte Abweichung (−128 ms ± 66) gilt der stummen Mitte zwischen zwei Klicks und sagt nichts über das normale Spiel.
+- [ ] Farben der Faktoren ×2 bis ×4 auf die neue Gestaltung abstimmen
 - [ ] Neue Gestaltung am echten Keyboard ausprobieren, vor allem die Lesbarkeit der laufenden Noten bei hohem Tempo (bisher nur simulierte Anschläge; Prüfrunde und Mikrofonmessung in der neuen Gestaltung noch nicht durchgespielt)
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
 - [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.
