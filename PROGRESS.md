@@ -105,7 +105,7 @@ Geplantes steht in `ROADMAP.md`, Farben, Schrift und Regeln der Gestaltung in `D
 ## Offen
 
 - [x] Live-Vergleich mit echtem Drum-Pad und Mikrofon (30.12.2026): MIDI und Audio liegen im Mittel 0,1 ms ± 0,8 auseinander, 26 verglichene von 30 Schlägen, Versatz 8 ms, Klick im Mikrofon 180,2 ms ± 0,3. Der Versatz stimmt für das Pad. Bisher ein Durchgang. Die gespielte Abweichung (−128 ms ± 66) gilt der stummen Mitte zwischen zwei Klicks und sagt nichts über das normale Spiel.
-- [ ] Farben der Faktoren ×2 bis ×4 auf die neue Gestaltung abstimmen
+- [x] Farben der Faktoren ×2 bis ×4 auf die neue Gestaltung abgestimmt (01.01.2027): gedämpftes Blau, Pflaume, Beerenrot; der Grund der Laufzeile wird golden statt in der Stufenfarbe
 - [ ] Neue Gestaltung am echten Keyboard ausprobieren, vor allem die Lesbarkeit der laufenden Noten bei hohem Tempo (bisher nur simulierte Anschläge; Prüfrunde und Mikrofonmessung in der neuen Gestaltung noch nicht durchgespielt)
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
 - [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.

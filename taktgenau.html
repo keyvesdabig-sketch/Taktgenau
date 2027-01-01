@@ -16,7 +16,7 @@
   --narrow: "Barlow Condensed", "Bahnschrift Condensed", "Arial Narrow", sans-serif; /* Überschriften und große Zahlen */
 }
 /* Farben der Faktoren ×1 bis ×4, alle auf der Platte lesbar */
-#play { --l1: #2a6650; --l2: #1d5fc4; --l3: #7440c9; --l4: #b3246f; --level: var(--l1); }
+#play { --l1: #2a6650; --l2: #22609a; --l3: #74407f; --l4: #a3256a; --level: var(--l1); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
@@ -2463,7 +2463,7 @@ function readColors() {
   // Die Farben hängen nicht vom System ab: einmal lesen reicht.
   const sheet = getComputedStyle($('task')), play = getComputedStyle($('play'));
   for (const c of ['l1', 'l2', 'l3', 'l4']) colors[c] = play.getPropertyValue('--' + c).trim();
-  for (const c of ['surface', 'key', 'ink', 'ink2', 'line', 'line2', 'band', 'in', 'out', 'go']) colors[c] = sheet.getPropertyValue('--' + c).trim();
+  for (const c of ['surface', 'key', 'ink', 'ink2', 'line', 'line2', 'band', 'in', 'out', 'go', 'accent']) colors[c] = sheet.getPropertyValue('--' + c).trim();
 }
 
 const FONT = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif', NARROW = '"Barlow Condensed", "Bahnschrift Condensed", "Arial Narrow", sans-serif';
@@ -2700,7 +2700,7 @@ function drawStaffLane(g, w, top, laneH, now, seconds) {
 function drawLane(now) {
   const { g, w, h } = prep($('lane'));
   const s = run.session, p = run.progress, t = performance.now();
-  const factor = run.game ? factorFor(p.streak) : 1, level = colors['l' + factor];
+  const factor = run.game ? factorFor(p.streak) : 1;
   // Drei Schläge sichtbar, aber nie so schnell oder langsam, dass es unlesbar wird.
   // Ein Tempowechsel verschiebt den Maßstab weich.
   run.viewBeat += (60 / s.seg(s.indexAt(now)).bpm - run.viewBeat) * 0.04;
@@ -2708,8 +2708,9 @@ function drawLane(now) {
   const head = s.pattern ? 60 : 80, rest = h - head - (s.pattern ? 8 : 30);
   const laneH = Math.min(s.pattern ? 460 : 240, rest), top = head + (rest - laneH) / 2;
   const glow = Math.max(0, 1 - (t - run.levelAt) / 700);
-  g.globalAlpha = (factor - 1) * 0.02 + glow * 0.2;
-  g.fillStyle = level; g.fillRect(0, top, w, laneH);
+  // Die Stufe färbt die Noten, der Grund wird nur goldener.
+  g.globalAlpha = (factor - 1) * 0.04 + glow * 0.3;
+  g.fillStyle = colors.accent; g.fillRect(0, top, w, laneH);
   g.globalAlpha = 1;
 
   const nowX = (s.pattern ? drawStaffLane : drawRhythmLane)(g, w, top, laneH, now, seconds);

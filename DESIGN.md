@@ -39,7 +39,7 @@ Ausgangspunkt sind Messungen in den Fotos. Weil Sonne und Zimmerlicht sie verfä
 | `--in` | `#2A6650` | Tannengrün des Kartons, aufgehellt | Treffer |
 | `--band` | `#E0D6AB` | Ocker des Kartons, stark aufgehellt | Toleranz um den Klick |
 | `--out` | `#A0380F` | eigene Wahl, warmes Rostrot | daneben |
-| `--l1` bis `--l4` | `#2A6650`, `#1d5fc4`, `#7440c9`, `#b3246f` | wie bisher, ×1 angepasst | Faktor ×1 bis ×4 |
+| `--l1` bis `--l4` | `#2A6650`, `#22609A`, `#74407F`, `#A3256A` | Tannengrün, dann gedämpftes Blau, Pflaume und Beerenrot | Faktor ×1 bis ×4 |
 
 ### Kontraste
 
@@ -53,7 +53,7 @@ Text braucht mindestens 4,5:1, Linien und Zeichen mindestens 3:1.
 | `--page` / `--accent` / `--edge` auf `--frame` | 11,5 / 7,5 / 6,9 |
 | `--in` auf `--page` / `--band` | 5,2 / 4,6 |
 | `--out` auf `--page` / `--band` | 5,3 / 4,7 |
-| `--l2` bis `--l4` auf `--page` / `--band` | mindestens 4,7 / 4,1 |
+| `--l2` bis `--l4` auf `--page` / `--band` | mindestens 5,1 / 4,5 |
 | `--line2` auf `--page` / `--chip` | 3,7 / 3,0 |
 
 Daraus folgen feste Regeln:
@@ -61,6 +61,7 @@ Daraus folgen feste Regeln:
 - **Ocker und Hellbraun nie allein auf der Platte.** Sie erreichen dort nur 1,5:1 und 1,7:1. Ockerfarbene Knöpfe haben dunkle Schrift und einen Rand in `--ink`. Auf der dunklen Kopfzeile sind beide frei verwendbar.
 - **Fokus:** Rahmen in `--go` auf der Platte, in `--accent` auf der Kopfzeile, 3 px mit 2 px Abstand.
 - **Treffer und daneben nie nur durch Farbe unterscheiden.** Grün und Rostrot sind gleich hell (1,02:1). Wie bisher zeigen auch Lage und Form den Unterschied: daneben steht an der gespielten Stelle, zusätzlich ist hohl.
+- **Kein Bronze oder Gold für eine Stufe.** Es ist bei Rotgrünschwäche nicht von `--out` zu unterscheiden.
 - **Text auf `--band`** nur in `--ink`. Die Farben ×2 bis ×4 stehen dort nur als Notenköpfe.
 
 Die App bleibt immer hell, auch bei dunklem Systemdesign.
@@ -92,6 +93,7 @@ Möglicher Zusatz, noch zu entscheiden: eine kleine Skala von 30 bis 240 BPM mit
 ## Beim Spielen
 
 - Die Laufzeile liegt auf der Platte, Noten in `--ink`, Treffer in der Stufenfarbe, daneben in `--out`.
+- In der Punktejagd wird der Grund der Laufzeile mit jeder Stufe etwas goldener (`--accent`, 4 % je Stufe) und leuchtet beim Aufstieg kurz auf. Die Stufenfarbe tragen nur Noten, Trefferflächen, Faktor und Rekordbalken.
 - Die Jetzt-Linie ist der Pendelstab: ein gerader Strich in `--go`. Sie steht still. Ein schwingendes Pendel würde von den Noten ablenken und einen zweiten Takt neben dem Klick zeigen.
 - Das Lineal für die Lage zum Klick sieht aus wie die Skala: Striche mit Zahlen, dahinter die Toleranz in `--band`.
 - Grün heißt: innerhalb der eingestellten Toleranz. Es gibt keine feste Grenze wie ± 15 ms.
@@ -103,5 +105,4 @@ Die Diagramme verwenden dieselben Farben: `--in` für Treffer, `--out` für dane
 
 ## Offen
 
-- Farben der Faktoren ×2 bis ×4 auf die Platte abstimmen: Blau, Violett und Magenta stammen noch aus „Notenblatt“
 - Laufende Noten bei hohem Tempo am echten Gerät ansehen
