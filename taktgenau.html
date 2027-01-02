@@ -3748,14 +3748,14 @@ const EXTRAS = {
 const hasEighths = () => (flowPlan(roundFlow()) ?? [settings.n]).includes(2);
 let openExtra = 'ladder'; // genau eine Auswahl ist offen
 for (const [id, [name]] of Object.entries(EXTRAS)) {
-  const tile = el('button', { type: 'button', id: id + 'Tile', onclick: e => { openExtra = id; showExtras(); dropFocus(e); } }, el('span', {}, name), el('b'));
+  const tile = el('button', { type: 'button', id: id + 'Extra', onclick: e => { openExtra = id; showExtras(); dropFocus(e); } }, el('span', {}, name), el('b'));
   tile.setAttribute('aria-controls', id + 'Panel');
   $('tiles').append(tile);
 }
 function showExtras() {
   if (openExtra === 'swing' && !hasEighths()) openExtra = 'ladder';
   for (const [id, [, state]] of Object.entries(EXTRAS)) {
-    const value = state(), tile = $(id + 'Tile');
+    const value = state(), tile = $(id + 'Extra');
     tile.disabled = value === null;
     tile.classList.toggle('on', !!value);
     tile.lastChild.textContent = value === null ? 'nur bei Achteln' : value || 'aus';
