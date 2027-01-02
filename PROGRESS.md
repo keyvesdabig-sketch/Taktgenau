@@ -1,6 +1,6 @@
 # Taktgenau: Projektstand
 
-Stand: 01.01.2027
+Stand: 02.01.2027
 
 Trainingsprogramm für rhythmische Präzision per MIDI. Eine einzelne HTML-Datei ohne Abhängigkeiten, läuft in Chrome und Edge.
 
@@ -36,6 +36,8 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - Gestaltung „Metronom“, angesehen bei 1280, 760 und 360 px; Start, Stopp und „Nochmal“ bleiben auf dem Handy im Bild
 - Online über GitHub Pages (31.12.2026), öffentliches Repository, MIT-Lizenz
 - Korrekturen vom 01.01.2027 nach Prüfung des ganzen Programmcodes: Zwei offene Fenster überschreiben sich Verlauf, Versatz und Rekorde nicht mehr. Nach „Abbrechen“ während der Mikrofonfrage lässt sich sofort eine Runde starten. Ein genauer Anschlag nach einem ungenauen auf derselben Note wird beim Spielen als Treffer gefärbt.
+- Korrektur vom 02.01.2027: Der Live-Vergleich bricht nicht mehr ab, wenn laute Schläge den Klick überdecken, am echten Keyboard bestätigt (0,1 ms ± 0,8 Unterschied, 30 verglichene von 41 Schlägen, Versatz 7 ms).
+- Live-Vergleich mit klarer Anzeige (02.01.2027): zwei Felder „Hören“ und „Schlagen“, ein Punkt je erkanntem Schlag, Ende nach 12 Schlägen, Ergebnis in einem Satz, Werte unter „Einzelwerte“. Angesehen bei 1024 und 375 px.
 
 ## Offen
 
@@ -45,7 +47,7 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - [ ] Swing mit echtem Spiel prüfen: Reicht die Hörhilfe im Einzähler, und passt das gemessene Verhältnis zum eigenen Eindruck? (bisher nur simulierte Anschläge)
 - [ ] Neue Gestaltung am echten Keyboard ausprobieren, vor allem die Lesbarkeit der laufenden Noten bei hohem Tempo (bisher nur simulierte Anschläge; Prüfrunde und Mikrofonmessung in der neuen Gestaltung noch nicht durchgespielt)
 - [ ] Laufzeile mit echtem Keyboard testen (bisher nur simuliertes MIDI)
-- [ ] Mikrofonmessung am echten Keyboard prüfen: Wird das Anschlaggeräusch erkannt, und liefern zwei Messungen fast denselben Wert? (bisher nur künstliche Aufnahmen) Erster Versuch: läuft, Ergebnis einmal 10, einmal 15 ms. Vermutete Ursache: unterschiedlich erkannter Beginn des Tastengeräuschs.
+- [x] Mikrofonmessung am echten Keyboard geprüft (02.01.2027): zwei Messungen mit 8 und 6 ms, in der zweiten alle 10 Anschläge verwendet (± 0,5 ms), Gegenprobe 0,0 ms. Die Prüfrunde danach zeigt −0,4 ms ± 0,5 Unterschied zur Aufnahme, 8 von 8 Anschlägen verglichen. Der erste Versuch hatte 10 und 15 ms ergeben.
 - [x] Zu frühe Anschläge geklärt: Die Prüfrunde am Nektar Panorama T6 mit Focusrite Scarlett 2i2 zeigt 3,1 ms ± 0,7 Unterschied zwischen Programm und Aufnahme. Die Kalibrierung stimmt, das Spiel liegt rund 50 ms vor dem Klick (Streuung rund 40 ms).
 - [x] Wertung nach Klick mit echtem Spiel am Drum-Pad geprüft (30.12.2026): passt so, Toleranz und Bonus bleiben. Runde davor am Drum-Pad noch mit alter Wertung: Achtel bei 100 BPM, im Mittel 15 ms vor dem Klick, Streuung 13 ms.
 - [ ] Computertastatur, Maus und Mikrofon am echten Gerät testen (bisher nur simuliert), beim Mikrofon vor allem Empfindlichkeit und ob der Versatz nach einem Neustart gleich bleibt
@@ -56,9 +58,10 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt
 - [x] Befunde der UX-Analyse vom 30.12.2026 umgesetzt (Rückmeldung, Auswertung, Startseite, Handy, Verlauf mit wenigen Runden, Diagnose)
 - [ ] Online-Fassung mit echtem MIDI-Gerät und Mikrofon testen (bisher nur geprüft, dass sie lädt und der lokalen Datei entspricht)
-- [ ] Nach dem Aufräumen vom 01.01.2027 mit echtem Mikrofon prüfen: Kalibrierung, Prüfrunde, Live-Vergleich und das Abziehen des Mikrofons beim Spielen (bisher nur simuliert)
+- [ ] Abziehen des Mikrofons beim Spielen mit echtem Gerät prüfen (bisher nur simuliert). Kalibrierung, Prüfrunde und Live-Vergleich sind nach dem Aufräumen am echten Keyboard geprüft (02.01.2027).
+- [x] Neue Anzeige des Live-Vergleichs am echten Keyboard ausprobiert (02.01.2027): in fünf Durchgängen alle 12 Schläge erkannt
 - [ ] Angeheftete Knöpfe am echten Handy prüfen, auch „Stopp“ beim Spielen (bisher nur in nachgestellter Handygröße). Bei nur 560 px Höhe verdeckt „Stopp“ in der Punktejagd die Beschriftungen unter Serie, Faktor und Punkten.
-- [ ] Aussetzer der Zeitmessung klären (30.12.2026): Die Prüfrunde zeigte einmal 38,1 ms ± 0,7 Unterschied, nach dem Neuladen bei gleichem Versatz 5,5 ms ± 0,5. Vermutung: Der Browser hat die Tonverzögerung (rund 35 ms) nicht oder falsch gemeldet. Beim nächsten Mal die Messwerte zur Tonausgabe mit einer guten Runde vergleichen. Bis dahin bei großem Unterschied erst neu laden, nicht den Versatz ändern.
+- [ ] Aussetzer der Zeitmessung klären (30.12.2026): Die Prüfrunde zeigte einmal 38,1 ms ± 0,7 Unterschied, nach dem Neuladen bei gleichem Versatz 5,5 ms ± 0,5. Vermutung: Der Browser hat die Tonverzögerung (rund 35 ms) nicht oder falsch gemeldet. Beim nächsten Mal die Messwerte zur Tonausgabe mit einer guten Runde vergleichen. Bis dahin bei großem Unterschied erst neu laden, nicht den Versatz ändern. Gute Runde zum Vergleich (02.01.2027, Keyboard): eingerechnete Tonverzögerung 47,2 ms ± 2,7, Klick in der Aufnahme 183,9 ms ± 0,2. Erneut aufgetreten (02.01.2027): Live-Vergleich am Keyboard mit 22,4 ms ± 0,8 Unterschied, Klick im Mikrofon 202,5 ms; kurz davor bei gleichem Versatz (7 ms) 0,1 ms ± 0,8. Der Live-Vergleich zeigt seither auch die Werte zur Tonausgabe und rät zuerst zum Neuladen. Nach dem Neuladen wanderte der Unterschied innerhalb eines Tests von 0 auf 7 ms, der Klick im Mikrofon blieb dabei auf ± 0,2 ms gleich (197,5 ms). Ohne Mikrofon und MIDI sind die Zeitstempel der Tonausgabe stabil (rund 0,2 ms über dreimal 20 s, Browserfenster von Claude am selben Rechner). Verdächtig sind damit die Tonuhr bei offenem Mikrofon oder die MIDI-Zeitstempel; die „Einzelwerte“ zeigen deshalb je Schlag Zustellung und Tonverzögerung. Gute Vergleichswerte am Keyboard (02.01.2027, drei Durchgänge ohne Neuladen): Unterschied höchstens 0,7 ms im Mittel, Zustellung 0,5 bis 1,6 ms, Tonverzögerung 47 bis 49 ms, Klick im Mikrofon 179 bis 187 ms (schwankt also auch ohne Fehler). Der Fehler wächst demnach nicht einfach mit der Zeit. Im wandernden Test war die Tonverzögerung mit 47,6 ms ± 3,2 unauffällig, das spricht eher gegen die Tonuhr. Beim nächsten Auftreten die Tabelle je Schlag mit diesen Werten vergleichen.
 - [ ] Neue Startseite am echten Handy prüfen, vor allem das Ziehen an der Tempo-Skala (bisher nur mit der Maus), und ob der Tipp zum Start per Pad dort fehlt
 - [ ] Beurteilen, ob Hinweise, Töne und Farbwechsel beim Spielen motivieren oder ablenken
 

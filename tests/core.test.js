@@ -591,6 +591,38 @@ test('Live-Vergleich: Schläge auf dem hörbaren Klick und stumme Schläge zähl
   assert.equal(live.rows.at(-1).why, 'quiet');
 });
 
+// Aufnahme, in der nur der Klick steht, je Klick mit eigener Verzögerung in ms. null: überdeckt, also nicht zu finden.
+function heardClicks(lags) {
+  const live = new LiveCompare(0, 0, template, RATE, from => {
+    const lag = lags[Math.round(from / 2)], x = new Float32Array(Math.round(0.58 * RATE));
+    if (lag !== null) template.forEach((v, i) => { x[Math.round(lag / 1000 * RATE) + i] = v; });
+    return x;
+  });
+  return lags.map((_, i) => { live.listen(i * 2 + 0.8); return live.click && Math.round(live.click.mean); });
+}
+
+test('Live-Vergleich: Schläge, die den Klick überdecken, löschen die bekannte Verzögerung nicht', () => {
+  assert.deepEqual(heardClicks([30, 30, 30, ...Array(10).fill(null)]), [null, null, ...Array(11).fill(30)]);
+});
+
+test('Live-Vergleich: verschiebt sich die Tonausgabe, folgt die Verzögerung nach', () => {
+  const seen = heardClicks([...Array(8).fill(30), ...Array(8).fill(60)]);
+  assert.ok(seen.slice(2).every(ms => ms !== null));
+  assert.equal(seen.at(-1), 60);
+});
+
+test('Live-Vergleich: „Schlagen“ leuchtet nur, wo ein Schlag auch zählt', () => {
+  const offset = 12, live = liveTake({ midiDelay: 12, offset, devs: [] });
+  let lit = 0;
+  for (let t = live.start + 10; t < live.start + 12; t += 0.01) {
+    if (!live.strikeNow(t)) continue;
+    lit++; live.last = -Infinity;
+    assert.notEqual(live.hit(t + offset / 1000).why, 'click');
+  }
+  near(lit, 110, 2);
+  assert.equal(new LiveCompare(1, 0, template, RATE, () => new Float32Array(1)).strikeNow(2), false); // Klick noch nicht gemessen
+});
+
 test('Stummes Mikrofon gilt nicht als gehörter Klick', () => {
   assert.equal(clickDelay(Array.from({ length: 8 }, () => new Float32Array(27840)), template, 48000), null);
   const live = new LiveCompare(1, 0, template, 48000, (from, to) => new Float32Array(Math.round((to - from) * 48000)));
