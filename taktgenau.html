@@ -1826,6 +1826,10 @@ async function prepareAudio() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
     clicks = { accent: makeClick(1760, 0.9), beat: makeClick(1175, 0.7), sub: makeClick(880, 0.25) };
+  } else if (!ear) {
+    // Der Ton kann sich unbemerkt um 20 ms und mehr verspäten, der Browser meldet es nicht. Anhalten und Fortsetzen behebt das.
+    // Nicht bei offenem Mikrofon der Eingabe, denn dessen Verzögerung soll gleich bleiben.
+    await ctx.suspend();
   }
   await ctx.resume();
   clock.samples = [];
@@ -2483,6 +2487,7 @@ const clockRows = latencies => [
   ['Eingerechnete Tonverzögerung', `${fmtMs(median(latencies))} ms`, `± ${fmtMs(stdev(latencies))}`],
   ['Tonverzögerung laut Browser', ctx.outputLatency === undefined ? '–' : `${fmtMs(ctx.outputLatency * 1000)} ms`, ''],
   ['Tonuhr', clock.native ? 'Zeitstempel' : 'Ersatzwert', ''],
+  ['Tonaussetzer laut Browser', ctx.playbackStats ? String(ctx.playbackStats.underrunEvents) : '–', ctx.playbackStats ? `zusammen ${fmtMs(ctx.playbackStats.underrunDuration * 1000)} ms` : ''],
 ];
 function showCheck(r, rows, delays, click, latencies) {
   // Es geht nur um die Messung. Wie genau gespielt wurde, kürzt sich im Unterschied heraus.
