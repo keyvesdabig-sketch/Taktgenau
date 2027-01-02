@@ -38,6 +38,7 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - Korrekturen vom 01.01.2027 nach Prüfung des ganzen Programmcodes: Zwei offene Fenster überschreiben sich Verlauf, Versatz und Rekorde nicht mehr. Nach „Abbrechen“ während der Mikrofonfrage lässt sich sofort eine Runde starten. Ein genauer Anschlag nach einem ungenauen auf derselben Note wird beim Spielen als Treffer gefärbt.
 - Korrektur vom 02.01.2027: Der Live-Vergleich bricht nicht mehr ab, wenn laute Schläge den Klick überdecken, am echten Keyboard bestätigt (0,1 ms ± 0,8 Unterschied, 30 verglichene von 41 Schlägen, Versatz 7 ms).
 - Korrektur vom 02.01.2027: „Tempo steigt“ und „Swing“ verschwinden nach einer Runde nicht mehr von der Startseite, und die Auswertung zeigt kein leeres Feld und keinen alten Swing-Wert mehr (doppelte Kennungen). Aufgefallen bei einer geraden Runde nach einer Swing-Runde.
+- Nach echtem Spiel angepasst (02.01.2027): „Tempo steigt“ geht ab 80 % statt 90 % weiter, der Rat danach nennt die Hauptursache, und der Satz zur Streuung ist in Alltagssprache formuliert.
 - Live-Vergleich mit klarer Anzeige (02.01.2027): zwei Felder „Hören“ und „Schlagen“, ein Punkt je erkanntem Schlag, Ende nach 12 Schlägen, Ergebnis in einem Satz, Werte unter „Einzelwerte“. Angesehen bei 1024 und 375 px.
 
 ## Offen
@@ -52,8 +53,8 @@ Begründungen stehen in `DECISIONS.md`, Geplantes in `ROADMAP.md`, Farben, Schri
 - [x] Zu frühe Anschläge geklärt: Die Prüfrunde am Nektar Panorama T6 mit Focusrite Scarlett 2i2 zeigt 3,1 ms ± 0,7 Unterschied zwischen Programm und Aufnahme. Die Kalibrierung stimmt, das Spiel liegt rund 50 ms vor dem Klick (Streuung rund 40 ms).
 - [x] Wertung nach Klick mit echtem Spiel am Drum-Pad geprüft (30.12.2026): passt so, Toleranz und Bonus bleiben. Runde davor am Drum-Pad noch mit alter Wertung: Achtel bei 100 BPM, im Mittel 15 ms vor dem Klick, Streuung 13 ms.
 - [ ] Computertastatur, Maus und Mikrofon am echten Gerät testen (bisher nur simuliert), beim Mikrofon vor allem Empfindlichkeit und ob der Versatz nach einem Neustart gleich bleibt
-- [ ] Tempo-Leiter, Klaviermodus und Klaviatur mit echtem Keyboard testen
-- [ ] Klick mit Pausen mit echtem Spiel prüfen: Ist das Ergebnis bei der eigenen Streuung oft genug eindeutig? (bisher nur simuliert)
+- [ ] Tempo-Leiter, Klaviermodus und Klaviatur mit echtem Keyboard testen Tempo-Leiter am 02.01.2027 gespielt (Achtel ab 80 BPM): bei 90 % keine Stufe geschafft, 57 % Treffer, 18 ms zu früh ± 15. Mit 80 % noch zu wiederholen.
+- [ ] Klick mit Pausen mit echtem Spiel prüfen: Ist das Ergebnis bei der eigenen Streuung oft genug eindeutig? (bisher nur simuliert) Erste Runde am 02.01.2027 (Achtel, 80 BPM, 3 Takte Klick, 1 Takt Pause): eindeutig, 80,5 BPM, „Tempo in den Pausen gehalten“ bei ± 13 ms Streuung.
 - [ ] Klaviermodus für beide Hände zusammen
 - [ ] Training und Verlauf mit echtem Spiel über mehrere Tage prüfen (bisher nur simulierte Anschläge und erfundene Runden)
 - [x] Start per Pad und neue Vorschläge am Drum-Pad geprüft (30.12.2026): passt

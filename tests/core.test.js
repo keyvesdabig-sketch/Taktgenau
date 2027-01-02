@@ -147,7 +147,7 @@ const climb = (count, dev, o = {}, inc = 5) => {
   return { s, l };
 };
 
-test('Tempo-Leiter steigt nur bei 90 % und genau nach vier Takten', () => {
+test('Tempo-Leiter steigt ab 80 % und genau nach vier Takten', () => {
   const { s, l } = climb(64 * 3, () => 0);
   assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [4, 85], [8, 90], [12, 95]]);
   assert.deepEqual(s.segs.map(x => x.k), [0, 64, 128, 192]);
@@ -155,8 +155,8 @@ test('Tempo-Leiter steigt nur bei 90 % und genau nach vier Takten', () => {
   const held = climb(64 * 3, (k, bpm) => bpm === 85 ? (k % 2 ? 40 : -40) : 0).l;
   assert.deepEqual(held.stages.map(x => x.bpm), [80, 85, 85, 85]); assert.equal(held.top, 80);
   assert.deepEqual(held.byTempo().map(x => [x.bpm, x.rate, x.tries]), [[80, 1, 1], [85, 0, 2]]);
-  assert.equal(climb(64, k => k < 4 ? null : 0).l.stages[1].bpm, 85); // 44 von 48
-  assert.equal(climb(64, k => k < 5 ? null : 0).l.stages[1].bpm, 80); // 43 von 48
+  assert.equal(climb(64, k => k < 9 ? null : 0).l.stages[1].bpm, 85); // 39 von 48
+  assert.equal(climb(64, k => k < 10 ? null : 0).l.stages[1].bpm, 80); // 38 von 48
 });
 
 test('Tempo-Leiter: Grenze 240, Pause und vierter Takt', () => {
@@ -172,9 +172,15 @@ test('Tempo-Leiter: Zusatznoten zählen gegen die Stufe', () => {
 });
 
 test('Tempo-Leiter schlägt einen passenden Beginn vor', () => {
-  assert.equal(climb(64 * 5, () => 0).l.suggest().bpm, 90); // geschafft bis 100
-  assert.equal(climb(64, k => k % 2 ? 60 : -60).l.suggest().bpm, 70);
-  assert.equal(climb(10, () => 0).l.suggest().bpm, 80);
+  const sug = (...a) => { const { s, l } = climb(...a); return l.suggest(s.stats(20)); };
+  assert.equal(sug(64 * 5, () => 0).bpm, 90); // geschafft bis 100
+  assert.equal(sug(64, k => k % 2 ? 60 : -60).bpm, 70);
+  assert.equal(sug(10, () => 0).bpm, 80);
+  // Wer nur neben dem Klick liegt, braucht kein tieferes Tempo.
+  const early = sug(64 * 3, k => k % 2 ? -36 : -24);
+  assert.equal(early.bpm, 80); assert.match(early.text, /^Bleib bei diesem Tempo und spiel etwas später/);
+  const gaps = sug(64, k => k % 3 ? 0 : null);
+  assert.equal(gaps.bpm, 70); assert.match(gaps.text, /ausgelassene Noten/);
 });
 
 const names = (...a) => buildExercise(...a).notes.map(n => n.name).join(' ');
@@ -679,7 +685,9 @@ test('Training: keine Meldung über die beste Serie', () => {
 test('Vorschlag nennt die Hauptursache der Fehler', () => {
   const st = (o = {}) => ({ rate: 0.78, expected: 100, unreliable: false, mean: -5, sd: 14, even: 0.83, missed: 0, wrong: 0, ...o });
   const spread = suggestTempo(st(), 100, true);
-  assert.equal(spread.sub, true); assert.match(spread.text, /Streuung \(± 14 ms\)/);
+  assert.equal(spread.sub, true); assert.match(spread.text, /^Im Schnitt triffst du den Klick, aber manche Noten kommen noch zu früh oder zu spät\./);
+  assert.match(suggestTempo(st({ rate: 0.5 }), 100).text, /^Im Schnitt triffst du den Klick, aber viele Noten/);
+  assert.match(suggestTempo(st({ mean: -12, sd: 30, even: 0.5 }), 100).text, /^Manche Noten kommen noch/); // Lage daneben: kein Lob für den Schnitt
   assert.ok(!suggestTempo(st({ rate: 0.5 }), 100, true).sub); // zu viele Fehler: erst langsamer
   assert.match(suggestTempo(st({ mean: -20 }), 100, true).text, /etwas später/);
   assert.match(suggestTempo(st({ missed: 15 }), 100, true).text, /ausgelassene Noten/);

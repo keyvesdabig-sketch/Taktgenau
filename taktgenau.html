@@ -319,7 +319,7 @@ canvas { display: block; width: 100%; }
 .lower > .panel, #mixProfiles > .panel { flex: 1 1 320px; }
 #tempos { display: grid; gap: 8px; margin-top: 12px; }
 #tempos div { display: grid; grid-template-columns: 5em 1fr 10em; gap: 12px; align-items: center; }
-#tempos .bar { height: 16px; background: linear-gradient(90deg, transparent 90%, var(--line2) 90%, var(--line2) calc(90% + 2px), transparent 0) var(--chip); }
+#tempos .bar { height: 16px; background: linear-gradient(90deg, transparent 80%, var(--line2) 80%, var(--line2) calc(80% + 2px), transparent 0) var(--chip); }
 #tempos .bar i { display: block; height: 10px; position: relative; top: 3px; background: var(--in); }
 #tempos .bar.low i { background: var(--out); }
 dl { margin: 0; }
@@ -754,7 +754,7 @@ dd small { white-space: nowrap; font: 400 16px var(--sans); color: var(--ink2); 
     <div class="panel" id="tempoPanel">
       <h2>Trefferquote je Tempo</h2>
       <div id="tempos"></div>
-      <div class="legend"><span>Der Strich markiert die 90 %, ab denen es schneller wird.</span></div>
+      <div class="legend"><span>Der Strich markiert die 80 %, ab denen es schneller wird.</span></div>
     </div>
     <details id="more">
       <summary>Details</summary>
@@ -1417,13 +1417,14 @@ function suggestTempo(st, bpm, sub = false) {
   if (swing === 'flat' || swing === 'sharp') return { bpm, sub, text: `Bleib bei diesem Tempo und achte auf die zweite Achtel.${sub ? ' Mit Unterteilung hörst du, wo sie hingehört.' : ''}` };
   // Wer gleichmäßig neben dem Klick spielt, braucht kein anderes Tempo.
   if (Math.abs(st.mean) > PLACE_ON && (st.even >= 0.85 || Math.abs(st.mean) > st.sd)) return { bpm, text: `Bleib bei diesem Tempo und spiel etwas ${st.mean < 0 ? 'später' : 'früher'}.` };
-  const spread = `Die meisten Fehler kommen von der Streuung (± ${Math.round(st.sd)} ms), nicht von der Lage.`;
+  const some = pct >= 70 ? 'manche' : 'viele', late = 'Noten kommen noch zu früh oder zu spät.';
+  const spread = Math.abs(st.mean) <= PLACE_ON ? `Im Schnitt triffst du den Klick, aber ${some} ${late}` : `${some[0].toUpperCase()}${some.slice(1)} ${late}`;
   return sub && pct >= 70 ? { bpm, sub, text: `${spread} Mit Unterteilung hörst du, wo jede Note hingehört.` } : { bpm: slower, text: `${spread} ${calm}` };
 }
 
 // Tempo-Leiter: Stufen zu 4 Takten. Die ersten 3 zählen, im letzten steht das nächste Tempo fest.
 // Wechseln die Notenwerte, umfasst eine Stufe ganze Durchgänge oder beim Zufall mindestens einen Wechsel, also bis zu 8 Takte.
-const STAGE_BARS = 4, STAGE_RATE = 0.9;
+const STAGE_BARS = 4, STAGE_RATE = 0.8;
 const stageBars = flow => flow === PYRAMID || /x4$/.test(flow) ? 8 : STAGE_BARS;
 class Ladder {
   constructor(session, tolMs, inc, bars = STAGE_BARS) {
@@ -1465,10 +1466,15 @@ class Ladder {
     return [...m].map(([bpm, xs]) => ({ bpm, rate: mean(xs.map(x => x.rate)), tries: xs.length, passed: xs.some(x => x.passed) }));
   }
 
-  suggest() {
+  // st: Werte der ganzen Runde. Ohne geschaffte Stufe entscheidet die Hauptursache der Fehler.
+  suggest(st) {
     const { top, inc } = this, start = this.s.bpm;
     if (!this.stage.next && this.stages.length === 1) return { bpm: start, text: `Spiele mindestens ${this.bars - 1} Takte, damit die erste Stufe zählt.` };
-    if (!top) return { bpm: Math.max(MIN_BPM, start - 2 * inc), text: 'Beginne etwas tiefer, dann kommst du in Schwung.' };
+    if (!top) {
+      const why = suggestTempo(st, start);
+      if (why.bpm > start) return { bpm: start, text: 'Fast geschafft. Versuch es nochmal mit diesem Tempo.' };
+      return { bpm: why.bpm < start ? Math.max(MIN_BPM, start - 2 * inc) : start, text: why.text };
+    }
     const bpm = Math.max(start, top - 2 * inc);
     return { bpm, text: bpm > start ? 'Beginne knapp unter deinem Höchsttempo.' : 'Nochmal von hier, dann ein Stück höher.' };
   }
@@ -1981,7 +1987,7 @@ const currentExercise = () => settings.instrument === 'klavier' ? buildExercise(
 // Vorsatz, weil Rekorde der früheren Wertung nach Klickabstand nicht vergleichbar sind.
 const recordId = (bpm, bars) => 'k|' + recordKey(roundN(), bpm, settings.tol, bars, currentExercise()?.id, clickKind(), roundFlow(), roundSwing());
 const currentKey = () => recordId(settings.bpm, settings.bars);
-const ladderKey = () => recordId('leiter', 0);
+const ladderKey = () => recordId('leiter80', 0); // früher ab 90 %, nicht vergleichbar
 const beatAt = now => Math.floor(run.session.beatIndex(run.session.indexAt(now))) + BEATS; // zählt ab dem Einzähler
 const setLevel = factor => $('play').style.setProperty('--level', `var(--l${factor})`);
 
@@ -3454,7 +3460,7 @@ function renderReview() {
   setKpi('kWrong', st.wrong, `von ${st.count}`);
   $('ladderTile').hidden = $('tempoPanel').hidden = !ladder;
   if (ladder) renderLadder();
-  const sug = ladder ? ladder.suggest() : suggestTempo(st, session.bpm, !settings.sub && canSub());
+  const sug = ladder ? ladder.suggest(st) : suggestTempo(st, session.bpm, !settings.sub && canSub());
   nextBpm = sug.bpm; nextSub = !!sug.sub;
   $('suggestion').textContent = sug.text;
   $('nextTempo').hidden = nextBpm === session.bpm && !nextSub;
