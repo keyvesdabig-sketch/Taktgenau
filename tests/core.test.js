@@ -153,22 +153,37 @@ test('Tempo-Leiter steigt ab 80 % und genau nach vier Takten', () => {
   assert.deepEqual(s.segs.map(x => x.k), [0, 64, 128, 192]);
   assert.equal(l.top, 90);
   const held = climb(64 * 3, (k, bpm) => bpm === 85 ? (k % 2 ? 40 : -40) : 0).l;
-  assert.deepEqual(held.stages.map(x => x.bpm), [80, 85, 85, 85]); assert.equal(held.top, 80);
-  assert.deepEqual(held.byTempo().map(x => [x.bpm, x.rate, x.tries]), [[80, 1, 1], [85, 0, 2]]);
-  assert.equal(climb(64, k => k < 9 ? null : 0).l.stages[1].bpm, 85); // 39 von 48
-  assert.equal(climb(64, k => k < 10 ? null : 0).l.stages[1].bpm, 80); // 38 von 48
+  assert.deepEqual(held.stages.map(x => x.bpm), [80, 85]); assert.equal(held.top, 80);
+  assert.deepEqual(held.byTempo().map(x => [x.bpm, x.rate, x.bars, x.passed]), [[80, 1, 4, true], [85, 0, 8, false]]);
+  assert.equal(climb(64, k => k < 9 ? null : 0).l.stages[1].bar, 4); // 39 von 48
+  assert.equal(climb(96, k => k < 10 ? null : 0).l.stages[1].bar, 5); // 38 von 48, einen Takt später reicht es
+});
+
+test('Tempo-Leiter: nach einem schwachen Anfang zählen nur die letzten drei Takte', () => {
+  const { l } = climb(16 * 9, k => k < 16 * 5 ? null : 0);
+  assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [9, 85]]); // 2 1/2 von 3 Takten ab Takt 8
+});
+
+test('Tempo-Leiter: die Säule beginnt leer, wächst und springt beim Tempowechsel nicht auf null', () => {
+  const s = make({ bpm: 80 }), l = new Ladder(s, 20, 5), seen = [];
+  for (let k = 0; k < 16 * 10; k++) {
+    s.add(s.time(k)); l.advance(s.time(k + 1)); seen.push(l.level(s.time(k + 1) - 0.001));
+  }
+  assert.ok(seen[0] < 0.05); near(seen[23], 0.5, 0.03);
+  assert.ok(Math.min(...seen.slice(50)) > 0.97);
+  assert.equal(l.stage.bpm, 90);
 });
 
 test('Tempo-Leiter: Grenze 240, Pause und vierter Takt', () => {
-  assert.deepEqual(climb(128, () => 0, { bpm: 236 }, 10).l.stages.map(x => x.bpm), [236, 240, 240]);
-  assert.deepEqual(climb(128, () => null).l.stages.map(x => x.bpm), [80, 80, 80]);
+  assert.deepEqual(climb(128, () => 0, { bpm: 236 }, 10).l.stages.map(x => x.bpm), [236, 240]);
+  assert.deepEqual(climb(128, () => null).l.stages.map(x => x.bpm), [80]);
   assert.equal(climb(64, k => k >= 48 ? null : 0).l.stages[1].bpm, 85);
 });
 
 test('Tempo-Leiter: Zusatznoten zählen gegen die Stufe', () => {
   const s = make({ bpm: 80 }), l = new Ladder(s, 20, 5);
   for (let k = 0; k < 48; k++) { s.add(s.time(k)); s.add(s.time(k) + 0.06); }
-  assert.equal(l.advance(s.time(48)).passed, false);
+  assert.equal(l.advance(s.time(48)), null);
 });
 
 test('Tempo-Leiter schlägt einen passenden Beginn vor', () => {
@@ -179,6 +194,9 @@ test('Tempo-Leiter schlägt einen passenden Beginn vor', () => {
   // Wer nur neben dem Klick liegt, braucht kein tieferes Tempo.
   const early = sug(64 * 3, k => k % 2 ? -36 : -24);
   assert.equal(early.bpm, 80); assert.match(early.text, /^Bleib bei diesem Tempo und spiel etwas später/);
+  // Auch mit geschaffter Stufe sagt der Rat, dass die Lage bremst.
+  const some = sug(64, k => k % 6 ? -12 : -30);
+  assert.equal(some.bpm, 80); assert.match(some.text, /^Spiel etwas später/);
   const gaps = sug(64, k => k % 3 ? 0 : null);
   assert.equal(gaps.bpm, 70); assert.match(gaps.text, /ausgelassene Noten/);
 });
@@ -497,7 +515,7 @@ test('Lage: Ausrutscher verschieben sie kaum, einer Verlagerung folgt sie, bei D
 test('Tempo-Leiter steigt nur bei Spiel auf dem Klick', () => {
   const s = make({ n: 1, bpm: 60 }), l = new Ladder(s, 20, 5);
   play(s, 12, () => -50);
-  assert.equal(l.advance(s.time(12)).passed, false);
+  assert.equal(l.advance(s.time(12)), null);
 });
 
 test('Klickarten: Schläge, Pausen und voller Einzähler', () => {
@@ -848,7 +866,7 @@ test('Notenwert und Tempo wechseln zusammen: Raster bleibt stetig', () => {
   near(st.mean, -6); assert.equal(st.rate, 1); assert.equal(st.missed, 0);
 });
 
-test('Tempo-Leiter mit wechselnden Notenwerten: eine Stufe ist ein ganzer Durchgang', () => {
+test('Tempo-Leiter mit wechselnden Notenwerten: eine Stufe umfasst mindestens einen Durchgang', () => {
   assert.deepEqual(['', '2-3x1', '2-3x2', '2-3x4', 'pyramide', 'zufall-x1', 'zufall-x4'].map(stageBars), [4, 4, 4, 8, 8, 4, 8]);
   for (const [flow, size] of [['2-3x1', 4], ['1-8x4', 8], ['pyramide', 8], ['zufall-x1', 4]]) {
     const s = mixed(flow, { bars: 0, plan: roundPlan(flow, 0, dice(7)), bpm: 80 }), l = new Ladder(s, 20, 5, stageBars(flow));
@@ -856,7 +874,7 @@ test('Tempo-Leiter mit wechselnden Notenwerten: eine Stufe ist ein ganzer Durchg
       if (s.seg(k).bpm !== 85) s.add(s.time(k));
       l.advance(s.time(k) + s.seg(k).step * 0.5 + 0.051); l.advance(s.time(k + 1));
     }
-    assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [size, 85], [2 * size, 85], [3 * size, 85]]);
+    assert.deepEqual(l.stages.map(x => [x.bar, x.bpm]), [[0, 80], [size, 85]]);
   }
 });
 

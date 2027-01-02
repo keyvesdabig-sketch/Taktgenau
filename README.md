@@ -11,7 +11,7 @@ Ein Rhythmustrainer für den Browser. Du spielst zum Klick, und Taktgenau misst 
 - **Swing:** Achtel gerade oder im Verhältnis 1,5:1, 2:1 oder 3:1. Der Einzähler lässt den Swing hören, die Auswertung zeigt dein eigenes Verhältnis.
 - **Klavier üben:** Fünftonlage, Tonleiter, Dreiklang und Hanon Nr. 1 in sechs Dur-Tonarten, mit laufenden Noten, Klaviatur und Fingersatz
 - **Klick nach Wahl:** auf jedem Schlag, nur auf 2 und 4 oder mit stillen Takten, in denen du das Tempo selbst halten musst
-- **Steigendes Tempo:** Es wird schneller, sobald du eine Stufe geschafft hast.
+- **Steigendes Tempo:** Es wird schneller, sobald in den letzten 3 Takten 80 % der Noten sitzen. Eine Säule neben den Noten zeigt, wie nah du dran bist.
 - **Auswertung:** Genauigkeit, Lage zum Klick und Streuung, dazu ein Vorschlag für die nächste Runde
 - **Verlauf:** Fortschritt je Übung und Tempo, als Datei zu sichern und zu laden
 - **Punktejagd:** dieselben Übungen als Spiel mit Punkten, Serien und Rekorden

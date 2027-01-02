@@ -98,6 +98,7 @@ Die Skala von 30 bis 240 BPM ist das prägende Element der Startseite: Werte abw
 - Die Laufzeile liegt auf der Platte, Noten in `--ink`, Treffer in der Stufenfarbe, daneben in `--out`.
 - In der Punktejagd wird der Grund der Laufzeile mit jeder Stufe etwas goldener (`--accent`, 4 % je Stufe) und leuchtet beim Aufstieg kurz auf. Die Stufenfarbe tragen nur Noten, Trefferflächen, Faktor und Rekordbalken.
 - Die Jetzt-Linie ist der Pendelstab: ein gerader Strich in `--go`. Sie steht still. Ein schwingendes Pendel würde von den Noten ablenken und einen zweiten Takt neben dem Klick zeigen.
+- Bei steigendem Tempo steht links neben der Laufzeile eine senkrechte Säule mit dem Anteil der Treffer: Füllung in `--in`, Schwelle als Strich in `--ink` mit Zahl. Ab der Schwelle wechselt der Grund von `--chip` zu `--band`. Sie springt nie auf null zurück.
 - Das Lineal für die Lage zum Klick sieht aus wie die Skala: Striche mit Zahlen, dahinter die Toleranz in `--band`.
 - Grün heißt: innerhalb der eingestellten Toleranz. Es gibt keine feste Grenze wie ± 15 ms.
 - Klaviertasten in `--key` und `--ink`.

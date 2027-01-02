@@ -2,6 +2,10 @@
 
 Was als Nächstes kommen kann. Der aktuelle Stand steht in `PROGRESS.md`.
 
+## Geplant: Tempo steigt
+
+- [ ] Schwellenwert für die Temposteigerung frei einstellbar machen (derzeit fest 80 % Treffer, `STAGE_RATE`). Zu beachten: Der Strich an der Säule beim Spielen folgt `STAGE_RATE` schon, Strich (CSS) und Text bei „Beste 3 Takte je Tempo“ in der Auswertung noch nicht, und Rekorde verschiedener Schwellen sind nicht vergleichbar (70 % ist leichter als 90 %), brauchen also je Schwelle einen eigenen Schlüssel (derzeit `leiter80x`).
+
 ## Möglich: Swing, Stufe 2
 
 - [ ] Eigener Swing: kein festes Ziel, gewertet wird, wie konstant das eigene Verhältnis bleibt. Erst entscheiden, wenn es Messwerte aus echtem Spiel gibt.
